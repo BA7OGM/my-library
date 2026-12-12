@@ -317,9 +317,6 @@ const SB_URL  = 'https://kbdciafyckuamzkoxayx.supabase.co';
 const SB_KEY  = 'sb_publishable_Hk039AxhVNmWdAEygcqDGQ_Y43vePRF';
 const TABLE   = 'Database';
 
-const ISBNLAB_API_KEY = 'ilp_66d8c4a1fa41e72cfa23b0596926139d084035c2adb452649a134effc8d253b3';
-const MCP_TW_ENDPOINT = 'https://taiwan-isbn-mcp.yesleon-69a.workers.dev';
-
 const $ = (id) => document.getElementById(id);
 
 function sbHeaders(extra = {}) {
@@ -574,86 +571,33 @@ async function fetchProxy(proxyUrl, sourceName) {
   return { title: data.title, author: data.author };
 }
 
-async function lookupWithCache(isbn, sourceKey, lookupFn) {
-  const cacheKey = `book_${sourceKey}_${isbn}`;
-  const cached = localStorage.getItem(cacheKey);
-  if (cached) {
-    const { data, timestamp } = JSON.parse(cached);
-    if (Date.now() - timestamp < 24 * 60 * 60 * 1000) {
-      return data;
-    }
-  }
-  const data = await lookupFn(isbn);
-  localStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: Date.now() }));
-  return data;
-}
-
-async function lookupIsbnLab(isbn) {
-  return lookupWithCache(isbn, 'isbnlab', async (i) => {
-    const url = `https://www.isbnlab.com/api/book/isbn/${i}`;
-    const r = await fetch(url, {
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': `Bearer ${ISBNLAB_API_KEY}`
-      }
-    });
-    if (!r.ok) {
-      if (r.status === 404) throw new Error('ISBN Lab 未收录该 ISBN');
-      throw new Error(`ISBN Lab 响应错误 (${r.status})`);
-    }
-    const data = await r.json();
-    let author = '未知作者';
-    if (data.authors && data.authors.length > 0) {
-      author = data.authors.map(a => a.name).join(', ');
-    }
-    return { title: data.title || '未知书名', author: author };
-  });
-}
-
-async function lookupIsbnMcpTw(isbn) {
-  return lookupWithCache(isbn, 'isbnmcp', async (i) => {
-    const url = `${MCP_TW_ENDPOINT}/api/books?isbn=${i}`;
-    const r = await fetch(url);
-    if (!r.ok) {
-      if (r.status === 404) throw new Error('ISBN MCP TW 未收录该 ISBN');
-      throw new Error(`ISBN MCP TW 响应错误 (${r.status})`);
-    }
-    const result = await r.json();
-    const book = result.data?.[0];
-    if (!book) throw new Error('ISBN MCP TW 未找到图书数据');
-    return { title: book.title || '未知书名', author: book.author || '未知作者' };
-  });
-}
-
 const SOURCES = {
   isbnlab: {
     name: 'ISBN Lab',
     async lookup(isbn) {
-      return lookupIsbnLab(isbn);
+      const proxyUrl = `${SB_URL}/functions/v1/isbnlab-proxy?isbn=${isbn}`;
+      return await fetchProxy(proxyUrl, 'ISBN Lab');
     }
   },
   isbnmcp: {
     name: 'ISBN MCP TW',
     async lookup(isbn) {
-      return lookupIsbnMcpTw(isbn);
+      const proxyUrl = `${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`;
+      return await fetchProxy(proxyUrl, 'ISBN MCP TW');
     }
   },
   douban: {
     name: '豆瓣图书',
     async lookup(isbn) {
-      return lookupWithCache(isbn, 'douban', async (i) => {
-        const proxyUrl = `${SB_URL}/functions/v1/douban-proxy?isbn=${i}`;
-        return await fetchProxy(proxyUrl, '豆瓣');
-      });
+      const proxyUrl = `${SB_URL}/functions/v1/douban-proxy?isbn=${isbn}`;
+      return await fetchProxy(proxyUrl, '豆瓣');
     }
   },
   isbntw: {
     name: 'isbn.tw',
     async lookup(isbn) {
-      return lookupWithCache(isbn, 'isbntw', async (i) => {
-        const proxyUrl = `${SB_URL}/functions/v1/isbntw-proxy?isbn=${i}`;
-        return await fetchProxy(proxyUrl, 'isbn.tw');
-      });
+      const proxyUrl = `${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`;
+      return await fetchProxy(proxyUrl, 'isbn.tw');
     }
   }
 };
