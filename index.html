@@ -26,7 +26,7 @@
   .topbar h1{font-size:22px;margin:0;}
   .topbar .sub{margin:0;color:var(--muted);font-size:13px;}
   
-  /* 修改布局为上下排列，并限制最大宽度居中 */
+  /* 上下排布布局 */
   .layout{
     display: flex;
     flex-direction: column;
@@ -36,7 +36,7 @@
     align-items: center;
   }
   
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0; width: 100%;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0;width:100%;}
   .card-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#fbfcff,#fff);}
   .card-head h2{font-size:16px;margin:0;font-weight:650;}
   .card-body{padding:18px 20px 20px;}
@@ -171,9 +171,9 @@
           <div class="field">
             <label for="source">查询数据源</label>
             <select id="source">
-              <option value="isbnlab" selected>ISBN Lab</option>
+              <option value="douban" selected>豆瓣图书</option>
+              <option value="isbnlab">ISBN Lab</option>
               <option value="isbnmcp">ISBN MCP TW</option>
-              <option value="douban">豆瓣图书</option>
               <option value="isbntw">isbn.tw</option>
             </select>
           </div>
@@ -376,6 +376,7 @@ function isValidISBN(raw) {
   return false;
 }
 
+// ================= UI 交互 =================
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -385,6 +386,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
+// ================= Supabase 操作 =================
 async function nextId() {
   const url = `${SB_URL}/rest/v1/${TABLE}?select=id&order=id.desc&limit=1`;
   const r = await fetch(url, { headers: sbHeaders() });
@@ -446,17 +448,13 @@ async function deleteBook(id) {
   if (!ok) return;
   try {
     const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
-    const r = await fetch(url, {
-      method: 'DELETE',
-      headers: sbHeaders()
-    });
+    const r = await fetch(url, { method: 'DELETE', headers: sbHeaders() });
     if (!r.ok) throw new Error(`删除失败`);
     searchBooks();
-  } catch (err) {
-    alert(err.message);
-  }
+  } catch (err) { alert(err.message); }
 }
 
+// ================= 弹窗与编辑逻辑 =================
 function showConfirm(title, msg, okText = '确认', cancelText = '取消') {
   return new Promise((resolve) => {
     const modal = $('confirmModal'), body = $('confirmBody'), actions = $('confirmActions');
@@ -474,10 +472,7 @@ let currentEditId = null;
 
 function editBook(id) {
   const book = currentBooksData.find(b => b.id === id);
-  if (!book) {
-    alert('未找到该图书的数据，请刷新页面重试');
-    return;
-  }
+  if (!book) { alert('未找到该图书的数据，请刷新页面重试'); return; }
   
   currentEditId = id;
   $('editIsbn').value = book.isbn;
@@ -500,24 +495,18 @@ async function saveEdit() {
   if (!date) { alert('登记日期不能为空'); return; }
 
   const btn = $('btnEditSave');
-  btn.disabled = true;
-  btn.textContent = '保存中…';
+  btn.disabled = true; btn.textContent = '保存中…';
 
   try {
     await updateBookData(currentEditId, {
-      title: title,
-      author: author || null,
-      registered_at: date,
-      is_boxed: isBoxed
+      title, author: author || null, registered_at: date, is_boxed: isBoxed
     });
     $('editModal').classList.remove('show');
     searchBooks();
   } catch (err) {
     alert('保存失败：' + err.message);
   } finally {
-    btn.disabled = false;
-    btn.textContent = '保存修改';
-    currentEditId = null;
+    btn.disabled = false; btn.textContent = '保存修改'; currentEditId = null;
   }
 }
 
@@ -549,6 +538,7 @@ function confirmDuplicate(isbn, existing) {
   });
 }
 
+// ================= 代理请求与数据源 =================
 async function fetchProxy(proxyUrl) {
   const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
   let r;
@@ -559,16 +549,12 @@ async function fetchProxy(proxyUrl) {
   }
 
   let errorData = null;
-  try {
-    errorData = await r.json();
-  } catch (e) {}
+  try { errorData = await r.json(); } catch (e) {}
 
   if (!r.ok) {
-    if (errorData && errorData.error) {
-      throw new Error(errorData.error);
-    }
+    if (errorData && errorData.error) throw new Error(errorData.error);
     if (r.status === 404) {
-      throw new Error(`请求失败 (404)。系统实际请求的地址是：<br><code>${proxyUrl}</code><br>请检查该 Supabase 函数是否存在，以及是否关闭了 JWT 验证。`);
+      throw new Error(`请求失败 (404)。系统请求的地址是：<br><code>${proxyUrl}</code><br>请检查该函数是否存在并关闭了 JWT。`);
     }
     throw new Error(`代理服务器错误：状态码 ${r.status}`);
   }
@@ -578,36 +564,33 @@ async function fetchProxy(proxyUrl) {
 }
 
 const SOURCES = {
+  douban: {
+    name: '豆瓣图书',
+    async lookup(isbn) {
+      return await fetchProxy(`${SB_URL}/functions/v1/douban-proxy?isbn=${isbn}`);
+    }
+  },
   isbnlab: {
     name: 'ISBN Lab',
     async lookup(isbn) {
-      const proxyUrl = `${SB_URL}/functions/v1/isbnlab-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl);
+      return await fetchProxy(`${SB_URL}/functions/v1/isbnlab-proxy?isbn=${isbn}`);
     }
   },
   isbnmcp: {
     name: 'ISBN MCP TW',
     async lookup(isbn) {
-      const proxyUrl = `${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl);
-    }
-  },
-  douban: {
-    name: '豆瓣图书',
-    async lookup(isbn) {
-      const proxyUrl = `${SB_URL}/functions/v1/douban-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl);
+      return await fetchProxy(`${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`);
     }
   },
   isbntw: {
     name: 'isbn.tw',
     async lookup(isbn) {
-      const proxyUrl = `${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl);
+      return await fetchProxy(`${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`);
     }
   }
 };
 
+// ================= 核心业务逻辑 =================
 const el = {
   source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
   isbnHint: $('isbnHint'), btnQuery: $('btnQuery'), btnManual: $('btnManual'), addStatus: $('addStatus'),
@@ -723,6 +706,7 @@ async function handleToggleBox() {
   }
 }
 
+// ================= 查询与表格渲染 =================
 function renderRows(rows) {
   currentBooksData = rows;
   el.count.textContent = rows.length ? `共 ${rows.length} 条` : '';
@@ -787,6 +771,7 @@ async function searchBooks() {
   }
 }
 
+// ================= 相机扫描模块 =================
 let html5QrcodeScanner = null;
 let scanMode = 'add';
 let isProcessingScan = false;
@@ -910,6 +895,7 @@ async function closeCameraScan() {
   }
 }
 
+// ================= 事件绑定与初始化 =================
 el.btnQuery.addEventListener('click', handleQueryAndSave);
 el.btnManual.addEventListener('click', handleManualSave);
 el.btnSearch.addEventListener('click', searchBooks);
