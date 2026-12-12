@@ -541,7 +541,7 @@ function confirmDuplicate(isbn, existing) {
   });
 }
 
-// 代理请求模块：去除误导性提示，直接显示请求的真实 URL
+// 代理请求模块：优化了错误捕获，优先读取后端真实错误信息
 async function fetchProxy(proxyUrl) {
   const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
   let r;
@@ -551,25 +551,30 @@ async function fetchProxy(proxyUrl) {
     throw new Error(`网络连接失败。请检查您的网络连接。`);
   }
 
+  let errorData = null;
+  try {
+    // 尝试解析 JSON，因为无论成功失败，我们的代理函数都会返回 JSON
+    errorData = await r.json();
+  } catch (e) {
+    // 如果解析失败，说明返回的不是 JSON 格式
+  }
+
   if (!r.ok) {
+    // 如果后端返回了具体的错误信息，直接抛出（例如："ISBN Lab 未收录该 ISBN"）
+    if (errorData && errorData.error) {
+      throw new Error(errorData.error);
+    }
+    
+    // 只有在没有任何错误信息，且状态码是 404 时，才提示“函数未找到”
     if (r.status === 404) {
       throw new Error(`请求失败 (404)。系统实际请求的地址是：<br><code>${proxyUrl}</code><br>请检查该 Supabase 函数是否存在，以及是否关闭了 JWT 验证。`);
     }
     
-    let detailMsg = `响应状态码 ${r.status}`;
-    try {
-      const errorData = await r.json();
-      if (errorData && errorData.error) {
-        detailMsg = errorData.error;
-      }
-    } catch (e) {}
-    
-    throw new Error(`代理服务器错误：${detailMsg}`);
+    throw new Error(`代理服务器错误：状态码 ${r.status}`);
   }
   
-  const data = await r.json();
-  if (!data.success) throw new Error(data.error || '获取数据失败');
-  return { title: data.title, author: data.author };
+  if (!errorData.success) throw new Error(errorData.error || '获取数据失败');
+  return { title: errorData.title, author: errorData.author };
 }
 
 const SOURCES = {
