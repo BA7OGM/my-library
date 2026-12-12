@@ -26,14 +26,8 @@
   .topbar h1{font-size:22px;margin:0;}
   .topbar .sub{margin:0;color:var(--muted);font-size:13px;}
   
-  /* 上下排布布局 */
   .layout{
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    max-width: 1000px; 
-    margin: 0 auto;
-    align-items: center;
+    display: flex; flex-direction: column; gap: 20px; max-width: 1000px; margin: 0 auto; align-items: center;
   }
   
   .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0;width:100%;}
@@ -146,7 +140,7 @@
   .dots::after{content:'';animation:dots 1.2s steps(4,end) infinite;}
   @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 
-  #scanFeedback { display: none; padding: 12px; border-radius: 10px; margin-top: 10px; font-size: 14px; text-align: center; font-weight: 500; }
+  #scanFeedback { display: none; padding: 12px; border-radius: 10px; margin-top: 10px; font-size: 15px; text-align: center; font-weight: 600; transition: all 0.3s; }
   #scanFeedback.success { display: block; background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
   #scanFeedback.error { display: block; background: var(--err-soft); color: var(--err); border: 1px solid var(--err); }
   #scanFeedback.busy { display: block; background: #fff7ed; color: var(--warn); border: 1px solid var(--warn); }
@@ -297,6 +291,7 @@
     <h3 id="scanTitle">扫描条形码</h3>
     <p class="muted" style="margin-bottom:12px;">请将条形码对准摄像头</p>
     <div id="reader"></div>
+    <!-- 强化扫码反馈区域 -->
     <div id="scanFeedback"></div>
     <div class="modal-actions">
       <button class="btn" id="btnCloseScan" type="button">关闭</button>
@@ -376,7 +371,6 @@ function isValidISBN(raw) {
   return false;
 }
 
-// ================= UI 交互 =================
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -386,7 +380,6 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
-// ================= Supabase 操作 =================
 async function nextId() {
   const url = `${SB_URL}/rest/v1/${TABLE}?select=id&order=id.desc&limit=1`;
   const r = await fetch(url, { headers: sbHeaders() });
@@ -454,7 +447,6 @@ async function deleteBook(id) {
   } catch (err) { alert(err.message); }
 }
 
-// ================= 弹窗与编辑逻辑 =================
 function showConfirm(title, msg, okText = '确认', cancelText = '取消') {
   return new Promise((resolve) => {
     const modal = $('confirmModal'), body = $('confirmBody'), actions = $('confirmActions');
@@ -538,14 +530,13 @@ function confirmDuplicate(isbn, existing) {
   });
 }
 
-// ================= 代理请求与数据源 =================
 async function fetchProxy(proxyUrl) {
   const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
   let r;
   try {
     r = await fetch(proxyUrl, { headers });
   } catch (e) {
-    throw new Error(`网络连接失败。请检查您的网络连接。`);
+    throw new Error(`网络连接失败。请检查网络。`);
   }
 
   let errorData = null;
@@ -554,7 +545,7 @@ async function fetchProxy(proxyUrl) {
   if (!r.ok) {
     if (errorData && errorData.error) throw new Error(errorData.error);
     if (r.status === 404) {
-      throw new Error(`请求失败 (404)。系统请求的地址是：<br><code>${proxyUrl}</code><br>请检查该函数是否存在并关闭了 JWT。`);
+      throw new Error(`请求失败 (404)。请检查该函数是否存在并关闭了 JWT。`);
     }
     throw new Error(`代理服务器错误：状态码 ${r.status}`);
   }
@@ -590,7 +581,6 @@ const SOURCES = {
   }
 };
 
-// ================= 核心业务逻辑 =================
 const el = {
   source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
   isbnHint: $('isbnHint'), btnQuery: $('btnQuery'), btnManual: $('btnManual'), addStatus: $('addStatus'),
@@ -706,7 +696,6 @@ async function handleToggleBox() {
   }
 }
 
-// ================= 查询与表格渲染 =================
 function renderRows(rows) {
   currentBooksData = rows;
   el.count.textContent = rows.length ? `共 ${rows.length} 条` : '';
@@ -771,7 +760,6 @@ async function searchBooks() {
   }
 }
 
-// ================= 相机扫描模块 =================
 let html5QrcodeScanner = null;
 let scanMode = 'add';
 let isProcessingScan = false;
@@ -781,7 +769,7 @@ const scanFeedbackEl = $('scanFeedback');
 function showScanFeedback(msg, type) {
   scanFeedbackEl.className = type;
   scanFeedbackEl.textContent = msg;
-  setTimeout(() => { scanFeedbackEl.className = ''; }, 2000);
+  // 不再主动清除，让新状态覆盖，或者手动清除时清除
 }
 
 function startCameraScan(mode) {
@@ -807,22 +795,32 @@ function startCameraScan(mode) {
   });
 }
 
+// 强化后的扫码成功处理逻辑
 async function onScanSuccess(decodedText) {
   if (isProcessingScan) return;
   isProcessingScan = true;
-  html5QrcodeScanner.pause();
+  
+  // 暂停摄像头 (加上 try-catch 防止手机端报错中断)
+  try { html5QrcodeScanner.pause(); } catch(e) { console.warn("Pause error:", e); }
 
   const isbn = decodedText.replace(/[^0-9Xx]/g, '').toUpperCase();
+  
   if (!isValidISBN(isbn)) {
-    showScanFeedback('❌ ISBN 格式不合法', 'error');
-    setTimeout(() => { isProcessingScan = false; html5QrcodeScanner.resume(); }, 1500);
+    showScanFeedback(`❌ 格式不合法: ${isbn}`, 'error');
+    setTimeout(() => { 
+      isProcessingScan = false; 
+      try { html5QrcodeScanner.resume(); } catch(e){} 
+    }, 2000);
     return;
   }
 
   if (scanMode === 'add') {
-    showScanFeedback('⏳ 正在查询并保存…', 'busy');
+    showScanFeedback(`⏳ 正在处理 [${isbn}]…`, 'busy');
     try {
+      // 1. 查询
       const info = await SOURCES[el.source.value].lookup(isbn);
+      
+      // 2. 查重
       const existing = await findByISBN(isbn);
       
       let shouldSave = true;
@@ -831,6 +829,7 @@ async function onScanSuccess(decodedText) {
         if (!ok) shouldSave = false;
       }
 
+      // 3. 保存
       if (shouldSave) {
         await insertBook({
           title: info.title, author: info.author, isbn: isbn, registered_at: todayISO()
@@ -842,10 +841,18 @@ async function onScanSuccess(decodedText) {
       }
     } catch (err) {
       showScanFeedback(`❌ 失败: ${err.message}`, 'error');
+    } finally {
+      // 无论成功失败，延迟 2 秒后恢复扫码（给用户看提示的时间）
+      setTimeout(() => {
+        isProcessingScan = false;
+        if ($('scanModal').classList.contains('show')) {
+          try { html5QrcodeScanner.resume(); } catch(e){}
+        }
+      }, 2000);
     }
   } 
   else if (scanMode === 'box') {
-    showScanFeedback('⏳ 正在处理装箱状态…', 'busy');
+    showScanFeedback(`⏳ 处理装箱 [${isbn}]…`, 'busy');
     try {
       const records = await findByISBN(isbn);
       if (records.length === 0) {
@@ -868,6 +875,13 @@ async function onScanSuccess(decodedText) {
       }
     } catch (err) {
       showScanFeedback(`❌ 失败: ${err.message}`, 'error');
+    } finally {
+      setTimeout(() => {
+        isProcessingScan = false;
+        if ($('scanModal').classList.contains('show')) {
+          try { html5QrcodeScanner.resume(); } catch(e){}
+        }
+      }, 2000);
     }
   } 
   else if (scanMode === 'search') {
@@ -876,13 +890,6 @@ async function onScanSuccess(decodedText) {
     searchBooks();
     return;
   }
-
-  setTimeout(() => {
-    isProcessingScan = false;
-    if ($('scanModal').classList.contains('show')) {
-      html5QrcodeScanner.resume();
-    }
-  }, 1500);
 }
 
 async function closeCameraScan() {
@@ -895,7 +902,6 @@ async function closeCameraScan() {
   }
 }
 
-// ================= 事件绑定与初始化 =================
 el.btnQuery.addEventListener('click', handleQueryAndSave);
 el.btnManual.addEventListener('click', handleManualSave);
 el.btnSearch.addEventListener('click', searchBooks);
