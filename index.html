@@ -25,10 +25,18 @@
   .topbar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:4px 4px 18px;}
   .topbar h1{font-size:22px;margin:0;}
   .topbar .sub{margin:0;color:var(--muted);font-size:13px;}
-  .layout{display:grid;gap:20px;grid-template-columns:minmax(330px, 400px) minmax(0, 1fr);align-items:start;}
-  @media (max-width: 940px){.layout{grid-template-columns:minmax(0,1fr);}}
   
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0;}
+  /* 修改布局为上下排列，并限制最大宽度居中 */
+  .layout{
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 1000px; 
+    margin: 0 auto;
+    align-items: center;
+  }
+  
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0; width: 100%;}
   .card-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#fbfcff,#fff);}
   .card-head h2{font-size:16px;margin:0;font-weight:650;}
   .card-body{padding:18px 20px 20px;}
@@ -541,7 +549,6 @@ function confirmDuplicate(isbn, existing) {
   });
 }
 
-// 代理请求模块：优化了错误捕获，优先读取后端真实错误信息
 async function fetchProxy(proxyUrl) {
   const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
   let r;
@@ -553,23 +560,16 @@ async function fetchProxy(proxyUrl) {
 
   let errorData = null;
   try {
-    // 尝试解析 JSON，因为无论成功失败，我们的代理函数都会返回 JSON
     errorData = await r.json();
-  } catch (e) {
-    // 如果解析失败，说明返回的不是 JSON 格式
-  }
+  } catch (e) {}
 
   if (!r.ok) {
-    // 如果后端返回了具体的错误信息，直接抛出（例如："ISBN Lab 未收录该 ISBN"）
     if (errorData && errorData.error) {
       throw new Error(errorData.error);
     }
-    
-    // 只有在没有任何错误信息，且状态码是 404 时，才提示“函数未找到”
     if (r.status === 404) {
       throw new Error(`请求失败 (404)。系统实际请求的地址是：<br><code>${proxyUrl}</code><br>请检查该 Supabase 函数是否存在，以及是否关闭了 JWT 验证。`);
     }
-    
     throw new Error(`代理服务器错误：状态码 ${r.status}`);
   }
   
