@@ -552,7 +552,8 @@ async function fetchProxy(proxyUrl, sourceName) {
 
   if (!r.ok) {
     if (r.status === 404) {
-      throw new Error(`代理函数未找到 (404)。请检查 Supabase 函数名是否为 ${sourceName}-proxy。`);
+      // 修正这里的误导性提示，直接告诉用户 URL 是什么
+      throw new Error(`请求失败 (404)。请确认 Supabase 中是否存在对应的代理函数，且已关闭 JWT 验证。`);
     }
     
     let detailMsg = `响应状态码 ${r.status}`;
