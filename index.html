@@ -123,7 +123,7 @@
   .modal h3{margin:0 0 12px;font-size:16px;}
   .modal-body{font-size:14px;color:#3d4459;}
   .modal-body p{margin:0 0 10px;}
-  .modal-body code{background:#f1f3f8;padding:1px 6px;border-radius:6px;font-size:12.5px;}
+  .modal-body code{background:#f1f3f8;padding:1px 6px;border-radius:6px;font-size:12.5px;word-break:break-all;}
   .dup-list{list-style:none;margin:0 0 14px;padding:0;max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:10px;}
   .dup-list li{padding:8px 12px;border-bottom:1px solid #f1f3f8;font-size:13px;}
   .dup-list li:last-child{border-bottom:none;}
@@ -541,19 +541,19 @@ function confirmDuplicate(isbn, existing) {
   });
 }
 
-async function fetchProxy(proxyUrl, sourceName) {
+// 代理请求模块：去除误导性提示，直接显示请求的真实 URL
+async function fetchProxy(proxyUrl) {
   const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
   let r;
   try {
     r = await fetch(proxyUrl, { headers });
   } catch (e) {
-    throw new Error(`网络连接失败，无法访问 ${sourceName} 代理。`);
+    throw new Error(`网络连接失败。请检查您的网络连接。`);
   }
 
   if (!r.ok) {
     if (r.status === 404) {
-      // 修正这里的误导性提示，直接告诉用户 URL 是什么
-      throw new Error(`请求失败 (404)。请确认 Supabase 中是否存在对应的代理函数，且已关闭 JWT 验证。`);
+      throw new Error(`请求失败 (404)。系统实际请求的地址是：<br><code>${proxyUrl}</code><br>请检查该 Supabase 函数是否存在，以及是否关闭了 JWT 验证。`);
     }
     
     let detailMsg = `响应状态码 ${r.status}`;
@@ -564,7 +564,7 @@ async function fetchProxy(proxyUrl, sourceName) {
       }
     } catch (e) {}
     
-    throw new Error(`${sourceName} 代理错误：${detailMsg}`);
+    throw new Error(`代理服务器错误：${detailMsg}`);
   }
   
   const data = await r.json();
@@ -577,28 +577,28 @@ const SOURCES = {
     name: 'ISBN Lab',
     async lookup(isbn) {
       const proxyUrl = `${SB_URL}/functions/v1/isbnlab-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl, 'ISBN Lab');
+      return await fetchProxy(proxyUrl);
     }
   },
   isbnmcp: {
     name: 'ISBN MCP TW',
     async lookup(isbn) {
       const proxyUrl = `${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl, 'ISBN MCP TW');
+      return await fetchProxy(proxyUrl);
     }
   },
   douban: {
     name: '豆瓣图书',
     async lookup(isbn) {
       const proxyUrl = `${SB_URL}/functions/v1/douban-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl, '豆瓣');
+      return await fetchProxy(proxyUrl);
     }
   },
   isbntw: {
     name: 'isbn.tw',
     async lookup(isbn) {
       const proxyUrl = `${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`;
-      return await fetchProxy(proxyUrl, 'isbn.tw');
+      return await fetchProxy(proxyUrl);
     }
   }
 };
