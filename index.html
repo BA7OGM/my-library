@@ -172,11 +172,10 @@
           <div class="field">
             <label for="source">查询数据源</label>
             <select id="source">
-              <option value="douban" selected>豆瓣图书 (推荐)</option>
-              <option value="tplaza">Tplaza 哈台舘 (澳洲)</option>
+              <option value="isbnlab" selected>ISBN Lab (推荐)</option>
               <option value="isbntw">isbn.tw (台版备用)</option>
-              <option value="openlibrary">Open Library</option>
-              <option value="googlebooks">Google Books</option>
+              <option value="douban">豆瓣图书</option>
+              <option value="isbnmcp">ISBN MCP TW (台湾新书)</option>
             </select>
           </div>
 
@@ -616,39 +615,122 @@ async function lookupWithCache(isbn, sourceKey, lookupFn) {
   return data;
 }
 
+/* ---------------------------------------------------------
+   新增数据源：ISBN Lab / ISBN MCP TW
+   --------------------------------------------------------- */
+// ISBN Lab（Book Data API）令牌，仅保存在本机页面中
+const ISBNLAB_TOKEN = 'ilp_66d8c4a1fa41e72cfa23b0596926139d084035c2adb452649a134effc8d253b3';
+const ISBNLAB_API   = 'https://www.isbnlab.com/api/book/isbn/';
+
+// 台灣 ISBN MCP（Cloudflare Worker，Streamable HTTP + JSON-RPC 2.0）
+// 端点：https://taiwan-isbn-mcp.yesleon-69a.workers.dev/mcp（由本地代理转发）
+
+// 本地代理：浏览器直连被 CORS 拦截时走它（由「启动藏书管理.cmd」启动）
+const LOCAL_RELAY = 'http://127.0.0.1:8787';
+const RELAY_TIP = '请先双击桌面上的「启动藏书管理.cmd」启动本地代理，然后重新查询。';
+
+// ISBN-10 -> ISBN-13（MCP 数据库里存的是 13 位）
+function toISBN13(raw) {
+  const v = normalizeISBN(raw);
+  if (/^\d{13}$/.test(v)) return v;
+  if (!/^\d{9}[\dX]$/.test(v)) return v;
+  const core = '978' + v.slice(0, 9);
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(core[i]) * (i % 2 === 0 ? 1 : 3);
+  return core + ((10 - (sum % 10)) % 10);
+}
+
+// 先直连（页面用 localhost 打开时可行），失败再走本地代理
+async function requestIsbnLab(isbn) {
+  const init = { headers: { 'Authorization': 'Bearer ' + ISBNLAB_TOKEN, 'Accept': 'application/ld+json' } };
+  try {
+    return await fetch(ISBNLAB_API + encodeURIComponent(isbn), init);
+  } catch (e) {
+    try {
+      return await fetch(`${LOCAL_RELAY}/isbnlab?isbn=${encodeURIComponent(isbn)}`);
+    } catch (e2) {
+      throw new Error(`无法连接 ISBN Lab（浏览器跨域限制）。${RELAY_TIP}`);
+    }
+  }
+}
+
+// MCP Worker 不返回任何 CORS 头，浏览器只能经本地代理访问
+async function requestIsbnMcp(isbn13) {
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id: Date.now(),
+    method: 'tools/call',
+    params: { name: 'get_books', arguments: { isbns: [isbn13], format: 'json' } }
+  });
+  let r;
+  try {
+    r = await fetch(`${LOCAL_RELAY}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' },
+      body
+    });
+  } catch (e) {
+    throw new Error(`无法连接 ISBN MCP TW。${RELAY_TIP}`);
+  }
+  if (!r.ok) throw new Error(`ISBN MCP TW 代理响应错误 (${r.status})`);
+  return await r.text();
+}
+
+// 解析 MCP 返回：可能是 SSE（data: {...}），也可能是纯 JSON
+function parseMcpText(text) {
+  const t = String(text || '').trim();
+  if (!t) throw new Error('ISBN MCP TW 返回内容为空');
+  if (t.startsWith('{')) return JSON.parse(t);
+  const lines = t.split(/\r?\n/).filter(l => l.trim().startsWith('data:'));
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const payload = lines[i].replace(/^\s*data:\s?/, '').trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const msg = JSON.parse(payload);
+      if (msg && (msg.result || msg.error)) return msg;
+    } catch (e) { /* 跳过无法解析的行 */ }
+  }
+  throw new Error('ISBN MCP TW 返回格式无法解析');
+}
+
 const SOURCES = {
-  openlibrary: {
-    name: 'Open Library',
+  isbnlab: {
+    name: 'ISBN Lab',
     async lookup(isbn) {
-      return lookupWithCache(isbn, 'openlibrary', async (i) => {
-        const r = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${i}&format=json&jscmd=data`);
-        if (!r.ok) throw new Error(`OpenLibrary 响应错误 (${r.status})`);
-        const data = await r.json();
-        const key = `ISBN:${i}`;
-        if (!data[key]) throw new Error('Open Library 未收录该 ISBN');
-        return { title: data[key].title || '', author: (data[key].authors || []).map(a => a.name).join(', ') };
+      return lookupWithCache(isbn, 'isbnlab', async (i) => {
+        const r = await requestIsbnLab(i);
+        if (r.status === 400) throw new Error('ISBN Lab 认为该 ISBN 不合法');
+        if (r.status === 401 || r.status === 403) throw new Error('ISBN Lab 令牌无效或已失效');
+        if (r.status === 404) throw new Error('ISBN Lab 未收录该 ISBN，可换 isbn.tw 或手动填写保存');
+        if (r.status === 429) throw new Error('ISBN Lab 请求过于频繁（限每秒 1 次、每天 1000 次），请稍等几秒再试');
+        if (!r.ok) throw new Error(`ISBN Lab 响应错误 (${r.status})`);
+        const b = await r.json();
+        const title = [b.title, b.subtitle].filter(Boolean).join('：').trim();
+        if (!title) throw new Error('ISBN Lab 未返回书名');
+        const author = (b.authors || []).map(a => a && a.name).filter(Boolean).join(', ');
+        return { title, author };
       });
     }
   },
-  googlebooks: {
-    name: 'Google Books',
+  isbnmcp: {
+    name: 'ISBN MCP TW',
     async lookup(isbn) {
-      return lookupWithCache(isbn, 'googlebooks', async (i) => {
-        const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${i}&maxResults=1`);
-        if (!r.ok) throw new Error(`Google Books 响应错误 (${r.status})`);
-        const data = await r.json();
-        if (!data.items || !data.items.length) throw new Error('Google Books 未找到该 ISBN');
-        const v = data.items[0].volumeInfo || {};
-        return { title: v.title || '', author: (v.authors || []).join(', ') };
-      });
-    }
-  },
-  douban: {
-    name: '豆瓣图书',
-    async lookup(isbn) {
-      return lookupWithCache(isbn, 'douban', async (i) => {
-        const proxyUrl = `${SB_URL}/functions/v1/douban-proxy?isbn=${i}`;
-        return await fetchProxy(proxyUrl, '豆瓣');
+      return lookupWithCache(isbn, 'isbnmcp', async (i) => {
+        const text = await requestIsbnMcp(toISBN13(i));
+        const msg = parseMcpText(text);
+        if (msg.error) throw new Error('ISBN MCP TW 错误：' + ((msg.error && msg.error.message) || '未知错误'));
+        const content = msg.result && msg.result.content;
+        const raw = Array.isArray(content) && content[0] ? String(content[0].text || '') : '';
+        if (!raw) throw new Error('ISBN MCP TW 返回内容为空');
+        if (raw.trim().startsWith('查無')) throw new Error('ISBN MCP TW 未收录该 ISBN（仅收录台湾出版新书预告 2024/01–2026/04）');
+        const jsonPart = raw.split('\n\n')[0].trim();
+        let list;
+        try { list = JSON.parse(jsonPart); } catch (e) { throw new Error('ISBN MCP TW 返回内容无法解析'); }
+        const book = Array.isArray(list) ? list[0] : null;
+        if (!book) throw new Error('ISBN MCP TW 未收录该 ISBN');
+        const title = String(book.title || '').trim();
+        if (!title) throw new Error('ISBN MCP TW 未返回书名');
+        return { title, author: String(book.author || '').trim() };
       });
     }
   },
@@ -661,12 +743,12 @@ const SOURCES = {
       });
     }
   },
-  tplaza: {
-    name: 'Tplaza 哈台舘',
+  douban: {
+    name: '豆瓣图书',
     async lookup(isbn) {
-      return lookupWithCache(isbn, 'tplaza', async (i) => {
-        const proxyUrl = `${SB_URL}/functions/v1/tplaza-proxy?isbn=${i}`;
-        return await fetchProxy(proxyUrl, 'Tplaza');
+      return lookupWithCache(isbn, 'douban', async (i) => {
+        const proxyUrl = `${SB_URL}/functions/v1/douban-proxy?isbn=${i}`;
+        return await fetchProxy(proxyUrl, '豆瓣');
       });
     }
   }
