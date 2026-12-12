@@ -1,643 +1,991 @@
-import tkinter as tk
-from tkinter import ttk, messagebox
-import requests
-import threading
-import re
-import datetime
-import os
-import csv
-import json
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>藏书管理 · 添加与查询</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f5f9; --card:#ffffff; --text:#1e2330; --muted:#6b7280;
+    --border:#e4e7ef; --primary:#4f46e5; --primary-dark:#4338ca; --primary-soft:#eef0ff;
+    --ok:#0d9488; --ok-soft:#e6fffa; --err:#dc2626; --err-soft:#fef2f2;
+    --warn:#b45309; --radius:16px;
+    --shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px -12px rgba(16,24,40,.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+  .page{max-width:1560px;margin:0 auto;padding:22px 20px 56px;}
+  .topbar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:4px 4px 18px;}
+  .topbar h1{font-size:22px;margin:0;}
+  .topbar .sub{margin:0;color:var(--muted);font-size:13px;}
+  .layout{display:grid;gap:20px;grid-template-columns:minmax(330px, 400px) minmax(0, 1fr);align-items:start;}
+  @media (max-width: 940px){.layout{grid-template-columns:minmax(0,1fr);}}
+  
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0;}
+  .card-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#fbfcff,#fff);}
+  .card-head h2{font-size:16px;margin:0;font-weight:650;}
+  .card-body{padding:18px 20px 20px;}
 
-# ------------------ 配置 ------------------
-SB_URL = "https://kbdciafyckuamzkoxayx.supabase.co"
-SB_KEY = "sb_publishable_Hk039AxhVNmWdAEygcqDGQ_Y43vePRF"
-TABLE = "Database"
-BACKUP_DIR = r"D:\个人文件\0_藏书登记管理系统"
+  .tabs { display: flex; border-bottom: 1px solid var(--border); background: #fbfcff; border-radius: var(--radius) var(--radius) 0 0; }
+  .tab-btn { flex: 1; padding: 12px; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; border: none; background: none; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .tab-btn:hover { color: var(--primary); }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: #fff; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
 
-# ISBN Lab 配置
-ISBNLAB_API_KEY = "ilp_66d8c4a1fa41e72cfa23b0596926139d084035c2adb452649a134effc8d253b3"
-ISBNLAB_BASE_URL = "https://www.isbnlab.com/api"
+  .field{margin-bottom:15px;}
+  .field > label{display:block;font-size:13px;font-weight:600;color:#414861;margin-bottom:6px;}
+  .req{color:var(--err);}
+  input[type=text],input[type=date],input[type=search],select{
+    width:100%; padding:10px 12px; font-size:14px; font-family:inherit; color:var(--text);
+    background:#fff; border:1px solid var(--border); border-radius:10px; outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus,input[type=date]:focus,input[type=search]:focus,select:focus{
+    border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft);
+  }
+  input:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+  input::placeholder{color:#a5abbb;}
+  select{appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px;cursor:pointer;}
 
-# 台湾 ISBN MCP 配置
-TAIWAN_MCP_URL = "https://taiwan-isbn-mcp.yesleon-69a.workers.dev/mcp"
+  .input-group { position: relative; display: flex; align-items: center; width: 100%; }
+  .input-group input { padding-right: 42px; }
+  .icon-btn {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; cursor: pointer; padding: 6px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); border-radius: 6px; transition: background .15s, color .15s;
+  }
+  .icon-btn:hover { background: #f1f3f8; color: var(--primary); }
+  
+  .hint{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px;}
+  .hint.bad{color:var(--err);}
+  .hint.good{color:var(--ok);}
+  input.invalid{border-color:var(--err);background:var(--err-soft);}
+  input.valid{border-color:var(--ok);}
 
-def get_headers():
-    return {
-        "apikey": SB_KEY,
-        "Authorization": f"Bearer {SB_KEY}",
-        "Content-Type": "application/json",
-        "Prefer": "return=representation"
-    }
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  .btn{
+    appearance:none;border:1px solid var(--border);background:#fff;color:var(--text);
+    font-size:14px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;
+    transition:background .15s,border-color .15s,transform .05s,box-shadow .15s;white-space:nowrap;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:hover{background:#f7f8fc;border-color:#d3d8e6;}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 6px 16px -8px rgba(79,70,229,.9);flex:1 1 180px;}
+  .btn.primary:hover{background:var(--primary-dark);border-color:var(--primary-dark);}
+  .btn:disabled{opacity:.55;cursor:not-allowed;transform:none;}
 
-# ------------------ ISBN 工具 ------------------
-def isbn13_check_digit(isbn: str) -> bool:
-    if len(isbn) != 13 or not isbn.isdigit():
-        return False
-    total = 0
-    for i, ch in enumerate(isbn[:12]):
-        digit = int(ch)
-        total += digit * (1 if i % 2 == 0 else 3)
-    check = (10 - (total % 10)) % 10
-    return check == int(isbn[12])
+  .action-btns { display: flex; gap: 6px; }
+  .btn-sm {
+    background: #fff; border: 1px solid var(--border); color: var(--text);
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-sm.edit { color: var(--primary); border-color: var(--primary); }
+  .btn-sm.edit:hover { background: var(--primary-soft); }
+  .btn-sm.del { color: var(--err); border-color: var(--err); }
+  .btn-sm.del:hover { background: var(--err-soft); }
 
-def validate_isbn(s: str) -> str:
-    if not s:
-        return ""
-    if not s.isdigit():
-        return "只能包含数字"
-    if len(s) != 13:
-        return f"需13位数字(当前{len(s)}位)"
-    if not isbn13_check_digit(s):
-        return "校验位错误"
-    return ""
+  .status{margin-top:14px;font-size:13px;line-height:1.45;padding:0;border-radius:10px;word-break:break-word;transition:all .15s;}
+  .status:not(:empty){padding:10px 12px;}
+  .status.info{background:#eef2ff;color:#3730a3;}
+  .status.success{background:var(--ok-soft);color:#0f766e;}
+  .status.error{background:var(--err-soft);color:var(--err);}
+  .status.busy{background:#fff7ed;color:var(--warn);}
 
-def validate_date(s: str):
-    if not re.match(r'^\d{4}\.\d{2}\.\d{2}$', s):
-        return False, "格式应为 yyyy.mm.dd"
-    try:
-        datetime.datetime.strptime(s, "%Y.%m.%d")
-        return True, ""
-    except ValueError:
-        return False, "无效日期"
+  .searchbar{display:flex;gap:10px;margin-bottom:14px;}
+  .searchbar .input-group { flex: 1 1 auto; min-width: 0; }
+  .searchbar .btn { flex: 0 0 auto; }
+  .count{font-size:12px;color:var(--muted);font-weight:500;}
 
-# ------------------ 数据源查询函数 (新增 ISBN Lab / 台湾 MCP，删除旧源) ------------------
+  .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:850px;}
+  thead th{position:sticky;top:0;background:#f8f9fd;text-align:left;font-weight:600;color:#4b5268;padding:11px 12px;border-bottom:1px solid var(--border);white-space:nowrap;}
+  tbody td{padding:10px 12px;border-bottom:1px solid #f1f3f8;vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:#fafbff;}
+  td.mono,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#4b5268;}
+  td.empty{text-align:center;color:var(--muted);padding:32px 12px;}
 
-def fetch_isbnlab(isbn: str):
-    """通过 ISBN Lab API 查询图书信息"""
-    url = f"{ISBNLAB_BASE_URL}/book/isbn/{isbn}"
-    headers = {
-        "Authorization": f"Bearer {ISBNLAB_API_KEY}",
-        "Accept": "application/json"
-    }
-    try:
-        resp = requests.get(url, headers=headers, timeout=15)
-        if resp.status_code == 200:
-            data = resp.json()
-            title = data.get('title', '未知书名')
-            authors_list = data.get('authors', [])
-            author_str = ', '.join([a.get('name', '') for a in authors_list if a.get('name')]) or '未知作者'
-            return title, author_str
-        elif resp.status_code == 404:
-            print(f"ISBN Lab: ISBN {isbn} 未收录")
-        else:
-            print(f"ISBN Lab 查询失败: HTTP {resp.status_code}")
-    except Exception as e:
-        print("ISBN Lab 查询异常:", e)
-    return None
+  .modal-backdrop{position:fixed;inset:0;background:rgba(18,22,34,.45);display:flex;align-items:center;justify-content:center;padding:18px;z-index:100;opacity:0;visibility:hidden;transition:opacity .16s,visibility .16s;backdrop-filter:blur(2px);}
+  .modal-backdrop.show{opacity:1;visibility:visible;}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:520px;box-shadow:0 24px 64px -16px rgba(16,24,40,.45);padding:22px;transform:translateY(8px) scale(.98);transition:transform .16s;max-height:85vh;overflow:auto;}
+  .modal-backdrop.show .modal{transform:none;}
+  .modal h3{margin:0 0 12px;font-size:16px;}
+  .modal-body{font-size:14px;color:#3d4459;}
+  .modal-body p{margin:0 0 10px;}
+  .modal-body code{background:#f1f3f8;padding:1px 6px;border-radius:6px;font-size:12.5px;}
+  .dup-list{list-style:none;margin:0 0 14px;padding:0;max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:10px;}
+  .dup-list li{padding:8px 12px;border-bottom:1px solid #f1f3f8;font-size:13px;}
+  .dup-list li:last-child{border-bottom:none;}
+  .dup-id{color:var(--muted);font-family:ui-monospace,monospace;font-size:12px;margin-right:6px;}
+  .muted{color:var(--muted);font-size:12.5px;}
+  .dup-check{display:flex;align-items:flex-start;gap:9px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:11px 13px;font-size:13.5px;cursor:pointer;user-select:none;}
+  .dup-check input{margin-top:2px;width:16px;height:16px;accent-color:var(--primary);cursor:pointer;flex:0 0 auto;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
 
-def fetch_taiwan_mcp(isbn: str):
-    """通过台湾 ISBN MCP 服务查询图书信息 (JSON-RPC 调用 get_books 工具)"""
-    payload = {
-        "jsonrpc": "2.0",
-        "method": "tools/call",
-        "params": {
-            "name": "get_books",
-            "arguments": {
-                "isbns": [isbn]
-            }
-        },
-        "id": 1
-    }
-    headers = {"Content-Type": "application/json"}
-    try:
-        resp = requests.post(TAIWAN_MCP_URL, json=payload, headers=headers, timeout=15)
-        if resp.status_code == 200:
-            result = resp.json()
-            # 解析 MCP 返回结构
-            content = result.get('result', {}).get('content', [])
-            if content and len(content) > 0:
-                text = content[0].get('text', '')
-                if text:
-                    book_data = json.loads(text)
-                    # 适配可能的返回格式: [{"isbn":"...","title":"...","author":"..."}]
-                    if isinstance(book_data, list) and len(book_data) > 0:
-                        book = book_data[0]
-                        title = book.get('title') or book.get('book_name') or '未知书名'
-                        author = book.get('author') or book.get('author_name') or '未知作者'
-                        return title, author
-        else:
-            print(f"台湾 ISBN MCP 查询失败: HTTP {resp.status_code}")
-    except Exception as e:
-        print("台湾 ISBN MCP 查询异常:", e)
-    return None
+  #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; }
+  #reader video { object-fit: cover; }
+  .dots::after{content:'';animation:dots 1.2s steps(4,end) infinite;}
+  @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 
-def fetch_isbn_tw(isbn: str):
-    """isbn.tw 查询 (保留)"""
-    url = f"https://isbn.tw/{isbn}"
-    try:
-        from bs4 import BeautifulSoup
-        headers = {"User-Agent": "Mozilla/5.0"}
-        resp = requests.get(url, headers=headers, timeout=15)
-        if resp.status_code == 200:
-            soup = BeautifulSoup(resp.text, 'html.parser')
-            title = None
-            og_title = soup.find('meta', property='og:title')
-            if og_title and og_title.get('content'):
-                title = og_title['content'].strip()
-            if not title:
-                h1 = soup.find('h1')
-                if h1:
-                    title = h1.get_text(strip=True)
-            if not title:
-                title = '未知书名'
-            author = '未知作者'
-            for dl in soup.find_all('dl', class_='row mb-0'):
-                dt = dl.find('dt')
-                if dt and re.search(r'作者', dt.get_text(strip=True)):
-                    dd = dl.find('dd', class_='col')
-                    if dd:
-                        a_tags = dd.find_all('a')
-                        authors = [a.get_text(strip=True) for a in a_tags]
-                        if authors:
-                            author = ', '.join(authors)
-                            break
-            if author == '未知作者':
-                text = soup.get_text(separator='\n')
-                for pat in [r'作者[：:]\s*(.*?)(?:\n|$)', r'著者[：:]\s*(.*?)(?:\n|$)',
-                            r'Author[：:]\s*(.*?)(?:\n|$)']:
-                    m = re.search(pat, text, re.IGNORECASE)
-                    if m:
-                        author = m.group(1).strip()
-                        break
-            if author == '未知作者':
-                author_meta = soup.find('meta', attrs={'name': 'author'})
-                if author_meta and author_meta.get('content'):
-                    author = author_meta['content'].strip()
-            return title, author
-    except ImportError:
-        print("isbn.tw 需要安装 beautifulsoup4")
-    except Exception as e:
-        print("isbn.tw 查询异常:", e)
-    return None
+  #scanFeedback { display: none; padding: 12px; border-radius: 10px; margin-top: 10px; font-size: 14px; text-align: center; font-weight: 500; }
+  #scanFeedback.success { display: block; background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
+  #scanFeedback.error { display: block; background: var(--err-soft); color: var(--err); border: 1px solid var(--err); }
+  #scanFeedback.busy { display: block; background: #fff7ed; color: var(--warn); border: 1px solid var(--warn); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <h1>📚 藏书管理</h1>
+    <p class="sub">添加图书 · 查询馆藏</p>
+  </header>
 
-def fetch_capub(isbn: str):
-    """中国国家版本数据中心 (保留)"""
-    url = "https://pdc.capub.cn/api/v1/search"
-    params = {"keyword": isbn, "page": 1, "size": 1}
-    try:
-        resp = requests.get(url, params=params, timeout=10)
-        if resp.status_code == 200:
-            data = resp.json()
-            if isinstance(data, dict) and 'data' in data:
-                items = data['data'].get('list') or data['data'].get('items') or []
-                if items:
-                    item = items[0]
-                    title = item.get('title') or item.get('bookName') or '未知书名'
-                    author = item.get('author') or item.get('authorName') or '未知作者'
-                    return title, author
-    except Exception as e:
-        print("国家版本数据中心查询异常:", e)
-    return None
+  <main class="layout">
+    <section class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-add">添加图书</button>
+        <button class="tab-btn" data-tab="tab-box">装箱管理</button>
+      </div>
 
-def fetch_douban(isbn: str):
-    """豆瓣图书 (保留)"""
-    url = f"https://book.douban.com/isbn/{isbn}/"
-    try:
-        from bs4 import BeautifulSoup
-        headers = {"User-Agent": "Mozilla/5.0"}
-        resp = requests.get(url, headers=headers, timeout=15)
-        if resp.status_code == 200:
-            soup = BeautifulSoup(resp.text, 'html.parser')
-            if soup.title:
-                title = soup.title.string.strip().replace(' (豆瓣)', '')
-            else:
-                title = '未知书名'
-            author = '未知作者'
-            author_span = soup.find('span', text=re.compile(r'^\s*作者\s*:\s*$'))
-            if author_span:
-                author_a = author_span.find_next('a')
-                if author_a:
-                    author = author_a.text.strip()
-            if author == '未知作者':
-                meta_author = soup.find('meta', attrs={'property': 'book:author'})
-                if meta_author and meta_author.get('content'):
-                    author = meta_author['content'].strip()
-            return title, author
-    except ImportError:
-        print("豆瓣查询需要安装 beautifulsoup4")
-    except Exception as e:
-        print("豆瓣查询异常:", e)
-    return None
+      <div class="card-body">
+        <div id="tab-add" class="tab-content active">
+          <div class="field">
+            <label for="source">查询数据源</label>
+            <select id="source">
+              <option value="isbnlab" selected>ISBN Lab</option>
+              <option value="isbnmcp">ISBN MCP TW</option>
+              <option value="douban">豆瓣图书</option>
+              <option value="isbntw">isbn.tw</option>
+            </select>
+          </div>
 
-# ------------------ 数据源注册表 (已删除哈台馆/OpenLib/GoogleBooks) ------------------
-API_SOURCES = {
-    "ISBN Lab":             fetch_isbnlab,
-    "台灣 ISBN MCP":        fetch_taiwan_mcp,
-    "豆瓣图书":             fetch_douban,
-    "isbn.tw":              fetch_isbn_tw,
-    "中国国家版本数据中心": fetch_capub,
+          <div class="field">
+            <label for="isbn">ISBN <span class="req">*</span></label>
+            <div class="input-group">
+              <input id="isbn" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="ISBN-10 或 ISBN-13" />
+              <button class="icon-btn" id="btnScanAdd" type="button" title="扫描条形码">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+              </button>
+            </div>
+            <div class="hint" id="isbnHint">输入后按 Enter 可直接查询并保存</div>
+          </div>
+
+          <div class="field">
+            <label for="title">书名</label>
+            <input id="title" type="text" placeholder="查询后自动填充" />
+          </div>
+          <div class="field">
+            <label for="author">作者</label>
+            <input id="author" type="text" placeholder="查询后自动填充" />
+          </div>
+          <div class="field">
+            <label for="date">登记日期</label>
+            <input id="date" type="date" />
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" id="btnQuery" type="button">查询并保存</button>
+            <button class="btn" id="btnManual" type="button">手动保存</button>
+          </div>
+          <div class="status" id="addStatus"></div>
+        </div>
+
+        <div id="tab-box" class="tab-content">
+          <div class="field">
+            <label for="boxIsbn">ISBN <span class="req">*</span></label>
+            <div class="input-group">
+              <input id="boxIsbn" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="输入或扫描 ISBN" />
+              <button class="icon-btn" id="btnScanBox" type="button" title="扫描条形码">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+              </button>
+            </div>
+            <div class="hint">输入后按 Enter 快速切换装箱状态</div>
+          </div>
+          
+          <div class="actions">
+            <button class="btn primary" id="btnToggleBox" type="button">切换装箱状态</button>
+          </div>
+          <div class="status" id="boxStatus"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>查询图书</h2>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="card-body">
+        <div class="searchbar">
+          <div class="input-group">
+            <input id="q" type="search" placeholder="搜索书名 / 作者 / ISBN… (支持繁简)" />
+            <button class="icon-btn" id="btnScanSearch" type="button" title="扫描条形码搜索">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+            </button>
+          </div>
+          <button class="btn primary" id="btnSearch" type="button">搜索</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>书名</th><th>作者</th><th>ISBN</th><th>登记日期</th><th>装箱</th><th style="width: 100px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="rows">
+              <tr><td colspan="7" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="status" id="qStatus"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:420px;">
+    <h3>编辑图书信息</h3>
+    <div class="field">
+      <label>ISBN</label>
+      <input id="editIsbn" type="text" disabled />
+    </div>
+    <div class="field">
+      <label>书名 <span class="req">*</span></label>
+      <input id="editTitle" type="text" />
+    </div>
+    <div class="field">
+      <label>作者</label>
+      <input id="editAuthor" type="text" />
+    </div>
+    <div class="field">
+      <label>登记日期 <span class="req">*</span></label>
+      <input id="editDate" type="date" />
+    </div>
+    <div class="field" style="display:flex; align-items:center; gap:8px; margin-top:16px;">
+      <input type="checkbox" id="editBoxed" style="width:16px; height:16px; accent-color:var(--primary); cursor:pointer;" />
+      <label for="editBoxed" style="margin-bottom:0; cursor:pointer;">已装箱</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btnEditCancel" type="button">取消</button>
+      <button class="btn primary" id="btnEditSave" type="button">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="scanModal">
+  <div class="modal" style="max-width: 500px;">
+    <h3 id="scanTitle">扫描条形码</h3>
+    <p class="muted" style="margin-bottom:12px;">请将条形码对准摄像头</p>
+    <div id="reader"></div>
+    <div id="scanFeedback"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnCloseScan" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="confirmModal">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:420px;">
+    <h3 id="confirmTitle">提示</h3>
+    <div class="modal-body" id="confirmBody"></div>
+    <div class="modal-actions" id="confirmActions"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3 id="modalTitle">提示</h3>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<script>
+const SB_URL  = 'https://kbdciafyckuamzkoxayx.supabase.co';
+const SB_KEY  = 'sb_publishable_Hk039AxhVNmWdAEygcqDGQ_Y43vePRF';
+const TABLE   = 'Database';
+
+const ISBNLAB_API_KEY = 'ilp_66d8c4a1fa41e72cfa23b0596926139d084035c2adb452649a134effc8d253b3';
+const MCP_TW_ENDPOINT = 'https://taiwan-isbn-mcp.yesleon-69a.workers.dev';
+
+const $ = (id) => document.getElementById(id);
+
+function sbHeaders(extra = {}) {
+  return Object.assign({
+    'apikey': SB_KEY,
+    'Authorization': 'Bearer ' + SB_KEY,
+    'Content-Type': 'application/json'
+  }, extra);
 }
 
-def fetch_book_info(isbn: str, source: str):
-    func = API_SOURCES.get(source)
-    if func:
-        return func(isbn)
-    return None
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
 
-# ------------------ Supabase 数据库操作 (保持不变) ------------------
-def get_next_id():
-    url = f"{SB_URL}/rest/v1/{TABLE}?select=id&order=id.desc&limit=1"
-    try:
-        resp = requests.get(url, headers=get_headers(), timeout=10)
-        if resp.status_code == 200:
-            data = resp.json()
-            if data:
-                return int(data[0]['id']) + 1
-    except Exception as e:
-        print("获取最大ID失败:", e)
-    return 1
+function todayISO() {
+  const d = new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
 
-def save_to_db(isbn: str, title: str, authors: str, date: str):
-    new_id = get_next_id()
-    db_date = date.replace('.', '-')
-    url = f"{SB_URL}/rest/v1/{TABLE}"
-    payload = {
-        "id": new_id,
-        "title": title,
-        "author": authors,
-        "isbn": isbn,
-        "registered_at": db_date,
-        "is_boxed": False
+function setStatus(el, msg, type) {
+  el.className = 'status' + (type ? ' ' + type : '');
+  el.innerHTML = msg || '';
+}
+
+function normalizeISBN(raw) {
+  return String(raw || '').replace(/[-\s\u3000]/g, '').toUpperCase();
+}
+
+function isValidISBN(raw) {
+  const v = normalizeISBN(raw);
+  if (/^\d{9}[\dX]$/.test(v)) {
+    let sum = 0;
+    for (let i = 0; i < 10; i++) {
+      const d = v[i] === 'X' ? 10 : Number(v[i]);
+      sum += d * (10 - i);
     }
-    resp = requests.post(url, headers=get_headers(), json=payload, timeout=10)
-    if not resp.ok:
-        raise Exception(f"网络保存失败: {resp.text}")
+    return sum % 11 === 0;
+  }
+  if (/^\d{13}$/.test(v)) {
+    if (!/^97[89]/.test(v)) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += Number(v[i]) * (i % 2 === 0 ? 1 : 3);
+    const check = (10 - (sum % 10)) % 10;
+    return check === Number(v[12]);
+  }
+  return false;
+}
 
-def search_db(isbn: str):
-    url = f"{SB_URL}/rest/v1/{TABLE}?isbn=eq.{isbn}"
-    try:
-        resp = requests.get(url, headers=get_headers(), timeout=10)
-        if resp.status_code == 200:
-            data = resp.json()
-            if data and len(data) > 0:
-                book = data[0]
-                record_id = book['id']
-                db_date = book.get('registered_at', '')
-                show_date = db_date.replace('-', '.') if db_date else ''
-                info = f"编号: {record_id}  书名: {book.get('title','')}  作者: {book.get('author','')}  ISBN: {book.get('isbn','')}  登记日期: {show_date}"
-                return record_id, info
-    except Exception as e:
-        print("数据库查询失败:", e)
-    return None, None
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    $(btn.dataset.tab).classList.add('active');
+  });
+});
 
-def update_db_row(record_id: int, title: str, author: str, date: str):
-    db_date = date.replace('.', '-')
-    url = f"{SB_URL}/rest/v1/{TABLE}?id=eq.{record_id}"
-    payload = {
-        "title": title,
-        "author": author,
-        "registered_at": db_date
+async function nextId() {
+  const url = `${SB_URL}/rest/v1/${TABLE}?select=id&order=id.desc&limit=1`;
+  const r = await fetch(url, { headers: sbHeaders() });
+  if (!r.ok) throw new Error('读取记录失败');
+  const rows = await r.json();
+  return rows.length ? Number(rows[0].id) + 1 : 1;
+}
+
+async function findByISBN(isbn) {
+  const url = `${SB_URL}/rest/v1/${TABLE}?select=id,title,author,isbn,is_boxed&isbn=eq.${encodeURIComponent(isbn)}`;
+  const r = await fetch(url, { headers: sbHeaders() });
+  if (!r.ok) throw new Error('查重失败');
+  return await r.json();
+}
+
+async function insertBook(book) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const id = await nextId();
+    const payload = {
+      id: id, title: book.title, author: book.author || null,
+      isbn: book.isbn, registered_at: book.registered_at, is_boxed: false
+    };
+    const r = await fetch(`${SB_URL}/rest/v1/${TABLE}`, {
+      method: 'POST',
+      headers: sbHeaders({ 'Prefer': 'return=representation' }),
+      body: JSON.stringify(payload)
+    });
+    if (r.ok) return (await r.json())[0];
+    const text = await r.text();
+    if (!/duplicate key|23505/i.test(text)) throw new Error(text);
+  }
+  throw new Error('保存失败：主键冲突');
+}
+
+async function updateBoxStatus(id, status) {
+  const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
+  const r = await fetch(url, {
+    method: 'PATCH',
+    headers: sbHeaders({ 'Prefer': 'return=representation' }),
+    body: JSON.stringify({ is_boxed: status })
+  });
+  if (!r.ok) throw new Error('更新状态失败');
+  return await r.json();
+}
+
+async function updateBookData(id, payload) {
+  const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
+  const r = await fetch(url, {
+    method: 'PATCH',
+    headers: sbHeaders({ 'Prefer': 'return=representation' }),
+    body: JSON.stringify(payload)
+  });
+  if (!r.ok) throw new Error(await r.text() || '更新失败');
+  return await r.json();
+}
+
+async function deleteBook(id) {
+  const ok = await showConfirm('确认删除', '确定要永久删除这条图书记录吗？', '确定删除', '取消');
+  if (!ok) return;
+  try {
+    const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
+    const r = await fetch(url, {
+      method: 'DELETE',
+      headers: sbHeaders()
+    });
+    if (!r.ok) throw new Error(`删除失败`);
+    searchBooks();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function showConfirm(title, msg, okText = '确认', cancelText = '取消') {
+  return new Promise((resolve) => {
+    const modal = $('confirmModal'), body = $('confirmBody'), actions = $('confirmActions');
+    $('confirmTitle').textContent = title;
+    body.innerHTML = msg;
+    actions.innerHTML = `<button class="btn" id="cmCancel">${cancelText}</button><button class="btn primary" id="cmOk">${okText}</button>`;
+    modal.classList.add('show');
+    actions.querySelector('#cmCancel').onclick = () => { modal.classList.remove('show'); resolve(false); };
+    actions.querySelector('#cmOk').onclick = () => { modal.classList.remove('show'); resolve(true); };
+  });
+}
+
+let currentBooksData = [];
+let currentEditId = null;
+
+function editBook(id) {
+  const book = currentBooksData.find(b => b.id === id);
+  if (!book) {
+    alert('未找到该图书的数据，请刷新页面重试');
+    return;
+  }
+  
+  currentEditId = id;
+  $('editIsbn').value = book.isbn;
+  $('editTitle').value = book.title || '';
+  $('editAuthor').value = book.author || '';
+  $('editDate').value = book.registered_at || todayISO();
+  $('editBoxed').checked = book.is_boxed === true;
+  
+  $('editModal').classList.add('show');
+}
+
+async function saveEdit() {
+  if (!currentEditId) return;
+  const title = $('editTitle').value.trim();
+  const author = $('editAuthor').value.trim();
+  const date = $('editDate').value;
+  const isBoxed = $('editBoxed').checked;
+
+  if (!title) { alert('书名不能为空'); return; }
+  if (!date) { alert('登记日期不能为空'); return; }
+
+  const btn = $('btnEditSave');
+  btn.disabled = true;
+  btn.textContent = '保存中…';
+
+  try {
+    await updateBookData(currentEditId, {
+      title: title,
+      author: author || null,
+      registered_at: date,
+      is_boxed: isBoxed
+    });
+    $('editModal').classList.remove('show');
+    searchBooks();
+  } catch (err) {
+    alert('保存失败：' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '保存修改';
+    currentEditId = null;
+  }
+}
+
+$('btnEditCancel').addEventListener('click', () => { $('editModal').classList.remove('show'); });
+$('btnEditSave').addEventListener('click', saveEdit);
+
+function confirmDuplicate(isbn, existing) {
+  return new Promise((resolve) => {
+    const modal = $('modal'), body = $('modalBody'), actions = $('modalActions');
+    $('modalTitle').textContent = '该 ISBN 已存在';
+    body.innerHTML = `
+      <p>ISBN <code>${escapeHtml(isbn)}</code> 在库中已有 <b>${existing.length}</b> 条记录：</p>
+      <ul class="dup-list">
+        ${existing.map(b => `<li><span class="dup-id">#${escapeHtml(b.id)}</span>${escapeHtml(b.title || '')}</li>`).join('')}
+      </ul>
+      <label class="dup-check">
+        <input type="checkbox" id="dupConfirm" />
+        <span>我确认这是一本<b>复本</b>，仍要添加</span>
+      </label>`;
+    actions.innerHTML = `<button class="btn" id="dupCancel">取消</button><button class="btn primary" id="dupOk" disabled>确认添加</button>`;
+    modal.classList.add('show');
+
+    const check = body.querySelector('#dupConfirm');
+    const okBtn = actions.querySelector('#dupOk');
+    check.addEventListener('change', () => { okBtn.disabled = !check.checked; });
+    const close = (val) => { modal.classList.remove('show'); resolve(val); };
+    okBtn.addEventListener('click', () => close(true));
+    actions.querySelector('#dupCancel').addEventListener('click', () => close(false));
+  });
+}
+
+async function fetchProxy(proxyUrl, sourceName) {
+  const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
+  let r;
+  try {
+    r = await fetch(proxyUrl, { headers });
+  } catch (e) {
+    throw new Error(`网络连接失败，无法访问 ${sourceName} 代理。`);
+  }
+
+  if (!r.ok) {
+    if (r.status === 404) {
+      throw new Error(`代理函数未找到 (404)。请检查 Supabase 函数名是否为 ${sourceName}-proxy。`);
     }
-    resp = requests.patch(url, headers=get_headers(), json=payload, timeout=10)
-    if not resp.ok:
-        raise Exception(f"网络更新失败: {resp.text}")
+    
+    let detailMsg = `响应状态码 ${r.status}`;
+    try {
+      const errorData = await r.json();
+      if (errorData && errorData.error) {
+        detailMsg = errorData.error;
+      }
+    } catch (e) {}
+    
+    throw new Error(`${sourceName} 代理错误：${detailMsg}`);
+  }
+  
+  const data = await r.json();
+  if (!data.success) throw new Error(data.error || '获取数据失败');
+  return { title: data.title, author: data.author };
+}
 
-def delete_db_row(record_id: int):
-    url = f"{SB_URL}/rest/v1/{TABLE}?id=eq.{record_id}"
-    resp = requests.delete(url, headers=get_headers(), timeout=10)
-    if not resp.ok:
-        raise Exception(f"网络删除失败: {resp.text}")
+async function lookupWithCache(isbn, sourceKey, lookupFn) {
+  const cacheKey = `book_${sourceKey}_${isbn}`;
+  const cached = localStorage.getItem(cacheKey);
+  if (cached) {
+    const { data, timestamp } = JSON.parse(cached);
+    if (Date.now() - timestamp < 24 * 60 * 60 * 1000) {
+      return data;
+    }
+  }
+  const data = await lookupFn(isbn);
+  localStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: Date.now() }));
+  return data;
+}
 
-# ------------------ 自动导出 CSV 功能 (不变) ------------------
-def backup_to_csv():
-    try:
-        if not os.path.exists(BACKUP_DIR):
-            os.makedirs(BACKUP_DIR)
-        today_str = datetime.datetime.now().strftime("%y%m%d")
-        new_file_path = os.path.join(BACKUP_DIR, f"藏书数据库_{today_str}.csv")
-        for filename in os.listdir(BACKUP_DIR):
-            if filename.startswith("藏书数据库_") and filename.endswith(".csv"):
-                old_file_path = os.path.join(BACKUP_DIR, filename)
-                if old_file_path != new_file_path:
-                    try:
-                        os.remove(old_file_path)
-                        print(f"已删除旧备份文件：{filename}")
-                    except Exception as e:
-                        print(f"删除旧备份文件失败 {filename}: {e}")
-        url = f"{SB_URL}/rest/v1/{TABLE}?select=*&order=id.asc&limit=10000"
-        resp = requests.get(url, headers=get_headers(), timeout=15)
-        if not resp.ok:
-            print("本地备份失败：云端获取数据异常")
-            return False
-        data = resp.json()
-        with open(new_file_path, mode='w', encoding='utf-8-sig', newline='') as f:
-            writer = csv.writer(f)
-            writer.writerow(["编号", "书名", "作者", "ISBN", "登记日期", "是否装箱"])
-            for row in data:
-                reg_date = row.get('registered_at', '')
-                if reg_date:
-                    reg_date = reg_date.replace('-', '.')
-                boxed = "是" if row.get('is_boxed') else "否"
-                writer.writerow([
-                    row.get('id', ''),
-                    row.get('title', ''),
-                    row.get('author', ''),
-                    row.get('isbn', ''),
-                    reg_date,
-                    boxed
-                ])
-        print(f"本地备份成功：{new_file_path}")
-        return True
-    except Exception as e:
-        print("本地备份异常:", e)
-        return False
+async function lookupIsbnLab(isbn) {
+  return lookupWithCache(isbn, 'isbnlab', async (i) => {
+    const url = `https://www.isbnlab.com/api/book/isbn/${i}`;
+    const r = await fetch(url, {
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${ISBNLAB_API_KEY}`
+      }
+    });
+    if (!r.ok) {
+      if (r.status === 404) throw new Error('ISBN Lab 未收录该 ISBN');
+      throw new Error(`ISBN Lab 响应错误 (${r.status})`);
+    }
+    const data = await r.json();
+    let author = '未知作者';
+    if (data.authors && data.authors.length > 0) {
+      author = data.authors.map(a => a.name).join(', ');
+    }
+    return { title: data.title || '未知书名', author: author };
+  });
+}
 
-# ------------------ 图形界面 (默认数据源改为 ISBN Lab) ------------------
-class BookManagerApp:
-    def __init__(self):
-        self.root = tk.Tk()
-        self.root.title("图书管理程序 (云端同步版)")
-        self.root.geometry("700x550")
-        self.adding = False
-        self.current_record_id = None
+async function lookupIsbnMcpTw(isbn) {
+  return lookupWithCache(isbn, 'isbnmcp', async (i) => {
+    const url = `${MCP_TW_ENDPOINT}/api/books?isbn=${i}`;
+    const r = await fetch(url);
+    if (!r.ok) {
+      if (r.status === 404) throw new Error('ISBN MCP TW 未收录该 ISBN');
+      throw new Error(`ISBN MCP TW 响应错误 (${r.status})`);
+    }
+    const result = await r.json();
+    const book = result.data?.[0];
+    if (!book) throw new Error('ISBN MCP TW 未找到图书数据');
+    return { title: book.title || '未知书名', author: book.author || '未知作者' };
+  });
+}
 
-        self.create_widgets()
-        threading.Thread(target=backup_to_csv, daemon=True).start()
-        self.root.mainloop()
+const SOURCES = {
+  isbnlab: {
+    name: 'ISBN Lab',
+    async lookup(isbn) {
+      return lookupIsbnLab(isbn);
+    }
+  },
+  isbnmcp: {
+    name: 'ISBN MCP TW',
+    async lookup(isbn) {
+      return lookupIsbnMcpTw(isbn);
+    }
+  },
+  douban: {
+    name: '豆瓣图书',
+    async lookup(isbn) {
+      return lookupWithCache(isbn, 'douban', async (i) => {
+        const proxyUrl = `${SB_URL}/functions/v1/douban-proxy?isbn=${i}`;
+        return await fetchProxy(proxyUrl, '豆瓣');
+      });
+    }
+  },
+  isbntw: {
+    name: 'isbn.tw',
+    async lookup(isbn) {
+      return lookupWithCache(isbn, 'isbntw', async (i) => {
+        const proxyUrl = `${SB_URL}/functions/v1/isbntw-proxy?isbn=${i}`;
+        return await fetchProxy(proxyUrl, 'isbn.tw');
+      });
+    }
+  }
+};
 
-    def create_widgets(self):
-        # ---------- 添加图书区域 ----------
-        add_frame = tk.LabelFrame(self.root, text="添加图书", padx=10, pady=10)
-        add_frame.pack(fill="x", padx=10, pady=5)
+const el = {
+  source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
+  isbnHint: $('isbnHint'), btnQuery: $('btnQuery'), btnManual: $('btnManual'), addStatus: $('addStatus'),
+  q: $('q'), btnSearch: $('btnSearch'), rows: $('rows'), qStatus: $('qStatus'), count: $('count'),
+  boxIsbn: $('boxIsbn'), btnToggleBox: $('btnToggleBox'), boxStatus: $('boxStatus')
+};
 
-        # 数据源选择行 (默认值已改为 ISBN Lab)
-        tk.Label(add_frame, text="查询网站:").grid(row=0, column=0, sticky="e")
-        self.source_var = tk.StringVar(value="ISBN Lab")  # ← 修改默认值
-        source_combo = ttk.Combobox(add_frame, textvariable=self.source_var,
-                                    values=list(API_SOURCES.keys()), state="readonly", width=24)
-        source_combo.grid(row=0, column=1, padx=5, sticky="w")
-        tk.Label(add_frame, text="(选择数据源)", fg="gray").grid(row=0, column=2, padx=5, sticky="w")
+el.isbn.addEventListener('input', () => {
+  const raw = el.isbn.value.trim(), norm = normalizeISBN(raw);
+  el.isbn.classList.remove('invalid', 'valid');
+  el.isbnHint.className = 'hint';
+  if (!norm) { el.isbnHint.textContent = '输入后按 Enter 可直接查询并保存'; return; }
+  if (isValidISBN(norm)) {
+    el.isbn.classList.add('valid'); el.isbnHint.classList.add('good');
+    el.isbnHint.textContent = `✔ ISBN 合法`;
+  } else {
+    if (norm.length >= 10) { el.isbn.classList.add('invalid'); el.isbnHint.classList.add('bad'); el.isbnHint.textContent = '✘ 校验位错误'; }
+    else { el.isbnHint.textContent = '正在输入…'; }
+  }
+});
 
-        # ISBN 输入行
-        tk.Label(add_frame, text="ISBN:").grid(row=1, column=0, sticky="e")
-        self.isbn_entry = tk.Entry(add_frame, width=20)
-        self.isbn_entry.grid(row=1, column=1, padx=5)
-        self.isbn_error_label = tk.Label(add_frame, text="", fg="red")
-        self.isbn_error_label.grid(row=1, column=2, padx=5)
-        self.fetch_button = tk.Button(add_frame, text="查询并保存图书", command=self.on_fetch_book)
-        self.fetch_button.grid(row=1, column=3, padx=5, pady=5)
-        self.isbn_entry.bind("<KeyRelease>", self.on_isbn_keyrelease)
-        self.isbn_entry.bind("<Return>", self.on_fetch_book)
+async function saveBookWithDupCheck(book) {
+  const existing = await findByISBN(book.isbn);
+  if (existing.length > 0) {
+    const ok = await confirmDuplicate(book.isbn, existing);
+    if (!ok) return null;
+  }
+  return await insertBook(book);
+}
 
-        # 书名输入行
-        tk.Label(add_frame, text="书名:").grid(row=2, column=0, sticky="e", pady=5)
-        self.title_entry = tk.Entry(add_frame, width=20)
-        self.title_entry.grid(row=2, column=1, padx=5, pady=5)
+function resetForm() {
+  el.isbn.value = ''; el.title.value = ''; el.author.value = '';
+  el.date.value = todayISO();
+  el.isbn.classList.remove('invalid', 'valid');
+  el.isbnHint.className = 'hint'; el.isbnHint.textContent = '输入后按 Enter 可直接查询并保存';
+}
 
-        # 作者输入行
-        tk.Label(add_frame, text="作者:").grid(row=3, column=0, sticky="e", pady=5)
-        self.author_entry = tk.Entry(add_frame, width=20)
-        self.author_entry.grid(row=3, column=1, padx=5, pady=5)
+async function handleQueryAndSave() {
+  const isbn = normalizeISBN(el.isbn.value);
+  if (!isbn || !isValidISBN(isbn)) { setStatus(el.addStatus, '请输入合法的 ISBN', 'error'); return; }
+  
+  setStatus(el.addStatus, `正在查询…`, 'busy');
+  try {
+    const info = await SOURCES[el.source.value].lookup(isbn);
+    el.title.value = info.title; el.author.value = info.author || '';
+    
+    const saved = await saveBookWithDupCheck({
+      title: info.title, author: info.author, isbn: isbn, registered_at: el.date.value || todayISO()
+    });
+    
+    if (saved) {
+      setStatus(el.addStatus, `✔ 保存成功：《${saved.title}》`, 'success');
+      el.isbn.value = ''; el.title.value = ''; el.author.value = '';
+      el.isbn.dispatchEvent(new Event('input'));
+      searchBooks();
+    } else {
+      setStatus(el.addStatus, '已取消保存', 'info');
+    }
+  } catch (err) {
+    setStatus(el.addStatus, `查询失败：${escapeHtml(err.message)}<br>可尝试手动填写书名并点击“手动保存”。`, 'error');
+  }
+}
 
-        # 登记日期输入行
-        tk.Label(add_frame, text="登记日期:").grid(row=4, column=0, sticky="e", pady=5)
-        self.date_entry = tk.Entry(add_frame, width=20)
-        self.date_entry.grid(row=4, column=1, padx=5, pady=5)
-        self.date_error_label = tk.Label(add_frame, text="", fg="red")
-        self.date_error_label.grid(row=4, column=2, padx=5)
-        self.date_entry.insert(0, datetime.date.today().strftime("%Y.%m.%d"))
+async function handleManualSave() {
+  const isbn = normalizeISBN(el.isbn.value), title = el.title.value.trim();
+  if (!isbn || !isValidISBN(isbn)) { setStatus(el.addStatus, '请输入合法的 ISBN', 'error'); return; }
+  if (!title) { setStatus(el.addStatus, '请填写书名', 'error'); return; }
+  
+  try {
+    const saved = await saveBookWithDupCheck({
+      title: title, author: el.author.value.trim(), isbn: isbn, registered_at: el.date.value || todayISO()
+    });
+    if (saved) {
+      setStatus(el.addStatus, `✔ 保存成功`, 'success');
+      resetForm(); searchBooks();
+    } else { setStatus(el.addStatus, '已取消保存', 'info'); }
+  } catch (err) { setStatus(el.addStatus, '保存失败：' + escapeHtml(err.message), 'error'); }
+}
 
-        # 手动保存按钮
-        self.manual_save_button = tk.Button(add_frame, text="手动保存", command=self.on_manual_save)
-        self.manual_save_button.grid(row=4, column=3, padx=5, pady=5)
+async function handleToggleBox() {
+  const isbn = normalizeISBN(el.boxIsbn.value);
+  if (!isbn || !isValidISBN(isbn)) { setStatus(el.boxStatus, '请输入合法的 ISBN', 'error'); return; }
 
-        # 结果展示
-        self.add_result_label = tk.Label(add_frame, text="", fg="blue",
-                                         wraplength=580, justify="left")
-        self.add_result_label.grid(row=5, column=0, columnspan=4, pady=5)
+  setStatus(el.boxStatus, '正在查询…', 'busy');
+  try {
+    const records = await findByISBN(isbn);
+    if (records.length === 0) {
+      setStatus(el.boxStatus, '未找到该 ISBN 的图书，请先添加。', 'error');
+      return;
+    }
 
-        # ---------- 查询区域 ----------
-        query_frame = tk.LabelFrame(self.root, text="查询图书", padx=10, pady=10)
-        query_frame.pack(fill="x", padx=10, pady=5)
+    const record = records[0];
+    const isCurrentlyBoxed = record.is_boxed === true;
 
-        tk.Label(query_frame, text="查询ISBN:").grid(row=0, column=0, sticky="e")
-        self.query_entry = tk.Entry(query_frame, width=20)
-        self.query_entry.grid(row=0, column=1, padx=5)
-        self.query_button = tk.Button(query_frame, text="查询", command=self.search_db)
-        self.query_button.grid(row=0, column=2, padx=5)
-        self.query_entry.bind("<Return>", lambda event: self.search_db())
+    if (isCurrentlyBoxed) {
+      const ok = await showConfirm('取消装箱', '该图书已装箱，是否取消装箱状态？', '取消装箱');
+      if (ok) {
+        for (const r of records) await updateBoxStatus(r.id, false);
+        setStatus(el.boxStatus, '✔ 已取消装箱', 'success');
+        el.boxIsbn.value = '';
+        searchBooks();
+      } else {
+        setStatus(el.boxStatus, '操作已取消', 'info');
+      }
+    } else {
+      for (const r of records) await updateBoxStatus(r.id, true);
+      setStatus(el.boxStatus, '✔ 已成功装箱', 'success');
+      el.boxIsbn.value = '';
+      searchBooks();
+    }
+  } catch (err) {
+    setStatus(el.boxStatus, '操作失败：' + escapeHtml(err.message), 'error');
+  }
+}
 
-        self.query_result_label = tk.Label(query_frame, text="", fg="green",
-                                           wraplength=580, justify="left")
-        self.query_result_label.grid(row=1, column=0, columnspan=3, pady=5)
+function renderRows(rows) {
+  currentBooksData = rows;
+  el.count.textContent = rows.length ? `共 ${rows.length} 条` : '';
+  if (!rows.length) { el.rows.innerHTML = `<tr><td colspan="7" class="empty">没有找到匹配的图书</td></tr>`; return; }
+  
+  el.rows.innerHTML = rows.map(b => `
+    <tr>
+      <td class="mono">${escapeHtml(b.id)}</td>
+      <td>${escapeHtml(b.title || '')}</td>
+      <td>${escapeHtml(b.author || '')}</td>
+      <td class="mono">${escapeHtml(b.isbn || '')}</td>
+      <td>${escapeHtml(b.registered_at || '')}</td>
+      <td>${b.is_boxed ? '<span style="color:var(--ok);font-weight:bold;">是</span>' : ''}</td>
+      <td class="action-btns">
+        <button class="btn-sm edit" onclick="editBook(${b.id})">编辑</button>
+        <button class="btn-sm del" onclick="deleteBook(${b.id})">删除</button>
+      </td>
+    </tr>
+  `).join('');
+}
 
-        self.modify_button = tk.Button(query_frame, text="修改", command=self.modify_record)
-        self.delete_button = tk.Button(query_frame, text="删除", command=self.delete_record)
-        self.modify_button.grid(row=2, column=0, padx=5, pady=5, sticky="e")
-        self.delete_button.grid(row=2, column=1, padx=5, pady=5, sticky="w")
-        self.modify_button.grid_remove()
-        self.delete_button.grid_remove()
+async function searchBooks() {
+  const rawKeyword = el.q.value.trim().replace(/[,()*%]/g, ' ').trim();
+  let url = `${SB_URL}/rest/v1/${TABLE}?select=id,title,author,isbn,registered_at,is_boxed&order=id.desc&limit=300`;
+  
+  if (rawKeyword) {
+    const isNumeric = /^\d+X?$/i.test(rawKeyword);
+    if (isNumeric) {
+      url += `&isbn=eq.${rawKeyword}`;
+    } else {
+      let keywords = [rawKeyword];
+      if (window.OpenCC) {
+        try {
+          const toTrad = OpenCC.Converter({ from: 'cn', to: 'tw' });
+          const toSimp = OpenCC.Converter({ from: 'tw', to: 'cn' });
+          if (toTrad(rawKeyword) !== rawKeyword) keywords.push(toTrad(rawKeyword));
+          if (toSimp(rawKeyword) !== rawKeyword) keywords.push(toSimp(rawKeyword));
+        } catch(e) {}
+      }
+      keywords = [...new Set(keywords)];
+      const orConditions = [];
+      keywords.forEach(kw => {
+        const p = `*${encodeURIComponent(kw)}*`; 
+        orConditions.push(`title.ilike.${p}`, `author.ilike.${p}`);
+      });
+      url += `&or=(${orConditions.join(',')})`;
+    }
+  }
 
-    def on_isbn_keyrelease(self, event):
-        s = self.isbn_entry.get().strip()
-        error = validate_isbn(s)
-        self.isbn_error_label.config(text=error)
+  setStatus(el.qStatus, '查询中…', 'busy');
+  try {
+    const r = await fetch(url, { headers: sbHeaders() });
+    if (!r.ok) {
+       const errTxt = await r.text();
+       throw new Error(`状态 ${r.status}: ${errTxt}`);
+    }
+    renderRows(await r.json());
+    setStatus(el.qStatus, '', '');
+  } catch (err) {
+    el.rows.innerHTML = `<tr><td colspan="7" class="empty">加载失败</td></tr>`;
+    setStatus(el.qStatus, '查询失败：' + escapeHtml(err.message), 'error');
+  }
+}
 
-    def on_fetch_book(self, event=None):
-        if self.adding:
-            return
-        isbn = self.isbn_entry.get().strip()
-        date = self.date_entry.get().strip()
-        source = self.source_var.get()
+let html5QrcodeScanner = null;
+let scanMode = 'add';
+let isProcessingScan = false;
 
-        if not isbn:
-            self.isbn_error_label.config(text="请输入ISBN")
-            return
-        isbn_error = validate_isbn(isbn)
-        if isbn_error:
-            self.isbn_error_label.config(text=isbn_error)
-            return
-        else:
-            self.isbn_error_label.config(text="")
+const scanFeedbackEl = $('scanFeedback');
 
-        if not date:
-            self.date_error_label.config(text="请输入登记日期")
-            return
-        date_valid, date_msg = validate_date(date)
-        if not date_valid:
-            self.date_error_label.config(text=date_msg)
-            return
-        else:
-            self.date_error_label.config(text="")
+function showScanFeedback(msg, type) {
+  scanFeedbackEl.className = type;
+  scanFeedbackEl.textContent = msg;
+  setTimeout(() => { scanFeedbackEl.className = ''; }, 2000);
+}
 
-        self.adding = True
-        self.fetch_button.config(state="disabled")
-        self.manual_save_button.config(state="disabled")
-        self.add_result_label.config(text=f"正在通过 {source} 查询...")
-        threading.Thread(target=self._fetch_thread, args=(isbn, date, source), daemon=True).start()
+function startCameraScan(mode) {
+  scanMode = mode;
+  $('scanTitle').textContent = mode === 'add' ? '连续扫描添加' : (mode === 'box' ? '扫描装箱' : '扫描查询');
+  
+  $('scanModal').classList.add('show');
+  scanFeedbackEl.className = '';
+  
+  if (!html5QrcodeScanner) {
+    html5QrcodeScanner = new Html5Qrcode("reader");
+  }
+  
+  const config = { fps: 10, qrbox: { width: 280, height: 150 }, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8] };
 
-    def _fetch_thread(self, isbn, date, source):
-        try:
-            _, info = search_db(isbn)
-            if info is not None:
-                self.root.after(0, self._update_add_result, "数据库中已存在此图书")
-                return
-            info = fetch_book_info(isbn, source)
-            if info is None:
-                self.root.after(0, self._update_add_result, "未查询到该图书")
-            else:
-                title, authors = info
-                try:
-                    save_to_db(isbn, title, authors, date)
-                    self.root.after(0, self.isbn_entry.delete, 0, tk.END)
-                    self.root.after(0, self.title_entry.delete, 0, tk.END)
-                    self.root.after(0, self.author_entry.delete, 0, tk.END)
-                    self.root.after(0, self._update_add_result,
-                                    f"书名：{title}  作者：{authors}  已保存到云端数据库")
-                except Exception as e:
-                    self.root.after(0, self._update_add_result, f"保存失败：{str(e)}")
-        except Exception as e:
-            self.root.after(0, self._update_add_result, f"出错：{str(e)}")
-        finally:
-            self.adding = False
-            self.root.after(0, lambda: self.fetch_button.config(state="normal"))
-            self.root.after(0, lambda: self.manual_save_button.config(state="normal"))
+  html5QrcodeScanner.start(
+    { facingMode: "environment" }, config,
+    onScanSuccess,
+    () => {}
+  ).catch(err => {
+    alert(`无法启动摄像头: ${err.message}\n请确保使用 HTTPS 并允许权限。`);
+    closeCameraScan();
+  });
+}
 
-    def on_manual_save(self):
-        if self.adding:
-            return
-        isbn = self.isbn_entry.get().strip()
-        title = self.title_entry.get().strip()
-        author = self.author_entry.get().strip()
-        date = self.date_entry.get().strip()
+async function onScanSuccess(decodedText) {
+  if (isProcessingScan) return;
+  isProcessingScan = true;
+  html5QrcodeScanner.pause();
 
-        if not isbn:
-            self.isbn_error_label.config(text="请输入ISBN")
-            return
-        isbn_error = validate_isbn(isbn)
-        if isbn_error:
-            self.isbn_error_label.config(text=isbn_error)
-            return
+  const isbn = decodedText.replace(/[^0-9Xx]/g, '').toUpperCase();
+  if (!isValidISBN(isbn)) {
+    showScanFeedback('❌ ISBN 格式不合法', 'error');
+    setTimeout(() => { isProcessingScan = false; html5QrcodeScanner.resume(); }, 1500);
+    return;
+  }
 
-        if not title:
-            self.add_result_label.config(text="请输入书名")
-            return
-        if not date:
-            self.date_error_label.config(text="请输入登记日期")
-            return
-        date_valid, date_msg = validate_date(date)
-        if not date_valid:
-            self.date_error_label.config(text=date_msg)
-            return
+  if (scanMode === 'add') {
+    showScanFeedback('⏳ 正在查询并保存…', 'busy');
+    try {
+      const info = await SOURCES[el.source.value].lookup(isbn);
+      const existing = await findByISBN(isbn);
+      
+      let shouldSave = true;
+      if (existing.length > 0) {
+        const ok = await confirmDuplicate(isbn, existing);
+        if (!ok) shouldSave = false;
+      }
 
-        try:
-            _, info = search_db(isbn)
-            if info is not None:
-                self.add_result_label.config(text="数据库中已存在此图书")
-                return
-            save_to_db(isbn, title, author, date)
-            self.isbn_entry.delete(0, tk.END)
-            self.title_entry.delete(0, tk.END)
-            self.author_entry.delete(0, tk.END)
-            self.add_result_label.config(text=f"手动保存成功：{title} / {author}")
-        except Exception as e:
-            self.add_result_label.config(text=f"保存失败：{str(e)}")
+      if (shouldSave) {
+        await insertBook({
+          title: info.title, author: info.author, isbn: isbn, registered_at: todayISO()
+        });
+        showScanFeedback(`✔ 已保存: ${info.title}`, 'success');
+        searchBooks();
+      } else {
+        showScanFeedback('已取消保存', 'error');
+      }
+    } catch (err) {
+      showScanFeedback(`❌ 失败: ${err.message}`, 'error');
+    }
+  } 
+  else if (scanMode === 'box') {
+    showScanFeedback('⏳ 正在处理装箱状态…', 'busy');
+    try {
+      const records = await findByISBN(isbn);
+      if (records.length === 0) {
+        showScanFeedback('❌ 未找到该图书，请先添加', 'error');
+      } else {
+        const isCurrentlyBoxed = records[0].is_boxed === true;
+        if (isCurrentlyBoxed) {
+          const ok = await showConfirm('取消装箱', '该图书已装箱，是否取消装箱状态？', '取消装箱');
+          if (ok) {
+            for (const r of records) await updateBoxStatus(r.id, false);
+            showScanFeedback('✔ 已取消装箱', 'success');
+          } else {
+            showScanFeedback('已取消操作', 'error');
+          }
+        } else {
+          for (const r of records) await updateBoxStatus(r.id, true);
+          showScanFeedback('✔ 已成功装箱', 'success');
+        }
+        searchBooks();
+      }
+    } catch (err) {
+      showScanFeedback(`❌ 失败: ${err.message}`, 'error');
+    }
+  } 
+  else if (scanMode === 'search') {
+    closeCameraScan();
+    el.q.value = isbn;
+    searchBooks();
+    return;
+  }
 
-    def _update_add_result(self, msg):
-        self.add_result_label.config(text=msg)
+  setTimeout(() => {
+    isProcessingScan = false;
+    if ($('scanModal').classList.contains('show')) {
+      html5QrcodeScanner.resume();
+    }
+  }, 1500);
+}
 
-    def search_db(self):
-        isbn = self.query_entry.get().strip()
-        if not isbn:
-            self.query_result_label.config(text="请输入ISBN")
-            self._hide_modify_delete()
-            return
-        if not isbn.isdigit() or len(isbn) != 13:
-            self.query_result_label.config(text="ISBN格式错误，请输入13位数字")
-            self._hide_modify_delete()
-            return
-        record_id, info = search_db(isbn)
-        if info:
-            self.current_record_id = record_id
-            self.query_result_label.config(text=info)
-            self.modify_button.grid()
-            self.delete_button.grid()
-        else:
-            self.current_record_id = None
-            self.query_result_label.config(text="数据库中查无此书")
-            self._hide_modify_delete()
+async function closeCameraScan() {
+  $('scanModal').classList.remove('show');
+  scanFeedbackEl.className = '';
+  isProcessingScan = false;
+  if (html5QrcodeScanner) {
+    try { await html5QrcodeScanner.stop(); } catch(e) {}
+    html5QrcodeScanner.clear();
+  }
+}
 
-    def _hide_modify_delete(self):
-        self.modify_button.grid_remove()
-        self.delete_button.grid_remove()
+el.btnQuery.addEventListener('click', handleQueryAndSave);
+el.btnManual.addEventListener('click', handleManualSave);
+el.btnSearch.addEventListener('click', searchBooks);
 
-    def modify_record(self):
-        if self.current_record_id is None:
-            return
-        isbn = self.query_entry.get().strip()
-        url = f"{SB_URL}/rest/v1/{TABLE}?id=eq.{self.current_record_id}"
-        try:
-            resp = requests.get(url, headers=get_headers(), timeout=10)
-            if resp.ok and resp.json():
-                book = resp.json()[0]
-                old_title = book.get('title', '')
-                old_author = book.get('author', '')
-                old_date = book.get('registered_at', '').replace('-', '.')
-            else:
-                raise Exception("无法获取记录")
-        except Exception as e:
-            messagebox.showerror("错误", f"读取记录失败：{e}")
-            return
+$('btnScanAdd').addEventListener('click', () => startCameraScan('add'));
+$('btnScanSearch').addEventListener('click', () => startCameraScan('search'));
+$('btnScanBox').addEventListener('click', () => startCameraScan('box'));
+$('btnCloseScan').addEventListener('click', closeCameraScan);
 
-        edit_win = tk.Toplevel(self.root)
-        edit_win.title("修改图书信息")
-        edit_win.geometry("400x250")
-        edit_win.grab_set()
+el.isbn.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); handleQueryAndSave(); }
+});
+el.boxIsbn.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); handleToggleBox(); }
+});
+el.q.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); searchBooks(); }
+});
 
-        tk.Label(edit_win, text="ISBN:").grid(row=0, column=0, sticky="e", padx=10, pady=10)
-        tk.Label(edit_win, text=isbn, fg="gray").grid(row=0, column=1, sticky="w")
+window.deleteBook = deleteBook;
+window.editBook = editBook;
 
-        tk.Label(edit_win, text="书名:").grid(row=1, column=0, sticky="e", padx=10, pady=5)
-        title_entry = tk.Entry(edit_win, width=30)
-        title_entry.grid(row=1, column=1, padx=10, pady=5)
-        title_entry.insert(0, old_title)
-
-        tk.Label(edit_win, text="作者:").grid(row=2, column=0, sticky="e", padx=10, pady=5)
-        author_entry = tk.Entry(edit_win, width=30)
-        author_entry.grid(row=2, column=1, padx=10, pady=5)
-        author_entry.insert(0, old_author)
-
-        tk.Label(edit_win, text="登记日期:").grid(row=3, column=0, sticky="e", padx=10, pady=5)
-        date_entry = tk.Entry(edit_win, width=30)
-        date_entry.grid(row=3, column=1, padx=10, pady=5)
-        date_entry.insert(0, old_date)
-
-        def save_changes():
-            new_title = title_entry.get().strip()
-            new_author = author_entry.get().strip()
-            new_date = date_entry.get().strip()
-            if not new_date:
-                messagebox.showerror("错误", "登记日期不能为空", parent=edit_win)
-                return
-            date_valid, date_msg = validate_date(new_date)
-            if not date_valid:
-                messagebox.showerror("错误", date_msg, parent=edit_win)
-                return
-            try:
-                update_db_row(self.current_record_id, new_title, new_author, new_date)
-                messagebox.showinfo("成功", "图书信息已修改", parent=edit_win)
-                edit_win.destroy()
-                if self.query_entry.get().strip():
-                    self.search_db()
-            except Exception as e:
-                messagebox.showerror("错误", f"保存失败：{e}", parent=edit_win)
-
-        tk.Button(edit_win, text="保存", command=save_changes).grid(row=4, column=0, padx=10, pady=20)
-        tk.Button(edit_win, text="取消", command=edit_win.destroy).grid(row=4, column=1, padx=10, pady=20)
-
-    def delete_record(self):
-        if self.current_record_id is None:
-            return
-        if not messagebox.askyesno("确认删除", "确定要永久删除这条图书记录吗？"):
-            return
-        try:
-            delete_db_row(self.current_record_id)
-            self.current_record_id = None
-            self.query_result_label.config(text="已删除")
-            self._hide_modify_delete()
-            messagebox.showinfo("成功", "图书信息已删除")
-        except Exception as e:
-            messagebox.showerror("错误", f"删除失败：{e}")
-
-if __name__ == "__main__":
-    BookManagerApp()
+(function init() {
+  el.date.value = todayISO();
+  searchBooks();
+})();
+</script>
+</body>
+</html>
