@@ -22,9 +22,15 @@
     font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
   }
   .page{max-width:1560px;margin:0 auto;padding:22px 20px 56px;}
-  .topbar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:4px 4px 18px;}
+  .topbar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:4px 4px 10px;}
   .topbar h1{font-size:22px;margin:0;}
   .topbar .sub{margin:0;color:var(--muted);font-size:13px;}
+
+  .queue-bar {
+    max-width: 1000px; margin: 0 auto 16px; font-size: 12.5px;
+    color: var(--muted); background: #eef0f6; border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 12px; text-align: center;
+  }
   
   .layout{
     display: flex; flex-direction: column; gap: 20px; max-width: 1000px; margin: 0 auto; align-items: center;
@@ -135,7 +141,7 @@
   .dup-check input{margin-top:2px;width:16px;height:16px;accent-color:var(--primary);cursor:pointer;flex:0 0 auto;}
   .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
 
-  #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; }
+  #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; background: #000; }
   #reader video { object-fit: cover; }
   .dots::after{content:'';animation:dots 1.2s steps(4,end) infinite;}
   @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
@@ -152,6 +158,8 @@
     <h1>📚 藏书管理</h1>
     <p class="sub">添加图书 · 查询馆藏</p>
   </header>
+
+  <div class="queue-bar" id="queueBar">队列空闲</div>
 
   <main class="layout">
     <section class="card">
@@ -290,7 +298,8 @@
 <div class="modal-backdrop" id="scanModal">
   <div class="modal" style="max-width: 500px;">
     <h3 id="scanTitle">扫描条形码</h3>
-    <p class="muted" style="margin-bottom:12px;">请将条形码对准摄像头</p>
+    <p class="muted" id="mobileHint" style="margin-bottom:6px;display:none;color:#b45309;"></p>
+    <p class="muted" style="margin-bottom:12px;">请将图书背面的条形码对准摄像头</p>
     <div id="reader"></div>
     <div id="scanFeedback"></div>
     <div class="modal-actions">
@@ -587,7 +596,6 @@ const SOURCES = {
   }
 };
 
-// 自动多源回退查询
 const FALLBACK_ORDER = ['douban', 'isbnlab', 'isbnmcp', 'yurizaka', 'isbntw'];
 
 async function lookupWithFallback(isbn) {
@@ -598,13 +606,12 @@ async function lookupWithFallback(isbn) {
       if (info && info.title && info.title !== '未知书名') {
         return info;
       }
-      // 若只查到未知书名，视为失败继续
     } catch (err) {
       lastError = err;
       console.warn(`[${SOURCES[key].name}] 查询失败:`, err.message);
     }
   }
-  // 最终兜底：Google Books API
+  // 最终兜底：Google Books
   try {
     const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
     if (r.ok) {
@@ -622,37 +629,88 @@ async function lookupWithFallback(isbn) {
   throw lastError || new Error('所有数据源均未找到该图书');
 }
 
-// ================= 查询队列（用于查询区域连续扫码） =================
+// ================= 全局队列 =================
+let addQueue = [];
+let addQueueRunning = false;
 let searchQueue = [];
-let isProcessingQueue = false;
+let searchQueueRunning = false;
 
-function enqueueSearch(isbn) {
-  searchQueue.push(isbn);
-  processSearchQueue();
+function updateQueueBar() {
+  const bar = $('queueBar');
+  if (!bar) return;
+  bar.textContent = `添加队列：待处理 ${addQueue.length} ${addQueueRunning ? '(处理中)' : ''} ｜ 查询队列：待处理 ${searchQueue.length} ${searchQueueRunning ? '(处理中)' : ''}`;
+}
+
+async function processAddQueue() {
+  if (addQueueRunning) return;
+  addQueueRunning = true;
+  updateQueueBar();
+
+  while (addQueue.length > 0) {
+    const task = addQueue.shift();
+    updateQueueBar();
+    try {
+      const info = await lookupWithFallback(task.isbn);
+      const existing = await findByISBN(task.isbn);
+      let shouldSave = true;
+      if (existing.length > 0) {
+        const ok = await confirmDuplicate(task.isbn, existing);
+        if (!ok) shouldSave = false;
+      }
+      if (shouldSave) {
+        const saved = await insertBook({
+          title: info.title,
+          author: info.author || null,
+          isbn: task.isbn,
+          registered_at: task.date || todayISO()
+        });
+        setStatus(el.addStatus, `✔ 保存成功：《${saved.title}》`, 'success');
+        searchBooks();
+      } else {
+        setStatus(el.addStatus, `已取消保存（${task.isbn}）`, 'info');
+      }
+    } catch (err) {
+      alert(`添加失败（${task.isbn}）：${err.message}`);
+      setStatus(el.addStatus, `❌ 失败（${task.isbn}）：${escapeHtml(err.message)}`, 'error');
+    }
+    updateQueueBar();
+  }
+  addQueueRunning = false;
+  updateQueueBar();
 }
 
 async function processSearchQueue() {
-  if (isProcessingQueue) return;
-  isProcessingQueue = true;
+  if (searchQueueRunning) return;
+  searchQueueRunning = true;
+  updateQueueBar();
+
   while (searchQueue.length > 0) {
-    const isbn = searchQueue.shift();
+    const task = searchQueue.shift();
+    updateQueueBar();
     try {
-      // 先用多源回退查询获取书名作者
-      const info = await lookupWithFallback(isbn);
-      // 将结果展示到数据库查询表格中（如果能找到就更新表格，否则清空输入框并提示）
-      el.q.value = isbn;
-      await searchBooks();
-      el.q.value = ''; // 清空输入框以便连续扫描
-      setStatus(el.qStatus, `扫描成功: ${isbn} → 《${info.title}》 / ${info.author}（已加入数据库结果）`, 'success');
-      el.q.value = '';
+      const local = await findByISBN(task.isbn);
+      if (local.length > 0) {
+        el.q.value = task.isbn;
+        await searchBooks();
+        el.q.value = '';
+        setStatus(el.qStatus, `📚 本地已有：${escapeHtml(local[0].title)} / ${escapeHtml(local[0].author || '未知作者')}`, 'success');
+      } else {
+        const info = await lookupWithFallback(task.isbn);
+        setStatus(el.qStatus, `🌐 联网查询：${escapeHtml(info.title)} / ${escapeHtml(info.author || '未知作者')}（未入库）`, 'info');
+        el.q.value = '';
+      }
     } catch (err) {
-      alert(`查询失败（${isbn}）：${err.message}`);
+      alert(`查询失败（${task.isbn}）：${err.message}`);
+      setStatus(el.qStatus, `❌ 查询失败（${task.isbn}）：${escapeHtml(err.message)}`, 'error');
       el.q.value = '';
     }
+    updateQueueBar();
   }
-  isProcessingQueue = false;
+  searchQueueRunning = false;
+  updateQueueBar();
 }
 
+// ================= UI =================
 const el = {
   source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
   isbnHint: $('isbnHint'), btnQuery: $('btnQuery'), btnManual: $('btnManual'), addStatus: $('addStatus'),
@@ -832,9 +890,15 @@ async function searchBooks() {
   }
 }
 
+// ================= 手机摄像头适配扫码 =================
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const isWeChat = /micromessenger/i.test(navigator.userAgent);
+
 let html5QrcodeScanner = null;
 let scanMode = 'add';
-let isProcessingScan = false;
+let lastScannedIsbn = '';
+let lastScanTime = 0;
+let wakeLock = null;
 
 const scanFeedbackEl = $('scanFeedback');
 
@@ -843,132 +907,162 @@ function showScanFeedback(msg, type) {
   scanFeedbackEl.textContent = msg;
 }
 
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch (e) {}
+}
+
+async function releaseWakeLock() {
+  try {
+    if (wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch (e) {}
+}
+
 function startCameraScan(mode) {
   scanMode = mode;
   $('scanTitle').textContent = mode === 'add' ? '连续扫描添加' : (mode === 'box' ? '扫描装箱' : '连续扫码查询队列');
   
+  // 手机端环境提示
+  const hintEl = $('mobileHint');
+  if (isWeChat) {
+    hintEl.style.display = 'block';
+    hintEl.textContent = '⚠ 微信内置浏览器可能限制摄像头，如无法启动请点右上角选择系统浏览器打开';
+  } else if (isMobile) {
+    hintEl.style.display = 'block';
+    hintEl.textContent = '📱 请允许浏览器使用后置摄像头，将条码放入框内';
+  } else {
+    hintEl.style.display = 'none';
+  }
+
   $('scanModal').classList.add('show');
   scanFeedbackEl.className = '';
+  requestWakeLock();
   
   if (!html5QrcodeScanner) {
     html5QrcodeScanner = new Html5Qrcode("reader");
   }
   
-  const config = { fps: 10, qrbox: { width: 280, height: 150 }, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8] };
+  // 动态计算扫码框大小（适配手机竖屏）
+  const screenW = Math.min(window.innerWidth, 500);
+  const qrWidth = Math.max(200, Math.floor(screenW * 0.72));
+  const qrHeight = Math.max(100, Math.floor(qrWidth * 0.48));
+  
+  const config = {
+    fps: isMobile ? 15 : 10,
+    qrbox: { width: qrWidth, height: qrHeight },
+    formatsToSupport: [
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8
+    ],
+    disableFlip: false
+  };
+
+  const cameraConfig = isMobile
+    ? { facingMode: { ideal: "environment" } }
+    : { facingMode: "environment" };
 
   html5QrcodeScanner.start(
-    { facingMode: "environment" }, config,
+    cameraConfig,
+    config,
     onScanSuccess,
     () => {}
-  ).catch(err => {
-    alert(`无法启动摄像头: ${err.message}\n请确保使用 HTTPS 并允许权限。`);
+  ).then(() => {
+    // 启动成功后尝试开启连续自动对焦（对手机扫码尤其重要）
+    try {
+      const caps = html5QrcodeScanner.getRunningTrackCapabilities?.();
+      if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
+        html5QrcodeScanner.applyVideoConstraints({
+          advanced: [{ focusMode: 'continuous' }]
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  }).catch(err => {
+    alert(`无法启动摄像头: ${err.message}\n请确保使用 HTTPS 并允许浏览器访问摄像头。`);
     closeCameraScan();
   });
 }
 
-async function onScanSuccess(decodedText) {
-  if (isProcessingScan) return;
-  isProcessingScan = true;
-  
-  try { html5QrcodeScanner.pause(); } catch(e) { console.warn("Pause error:", e); }
-
+function onScanSuccess(decodedText) {
+  const now = Date.now();
   const isbn = decodedText.replace(/[^0-9Xx]/g, '').toUpperCase();
-  
+
+  // 防抖：同一 ISBN 在 2.5 秒内重复扫到直接忽略（替代不稳定的 pause/resume）
+  if (isbn === lastScannedIsbn && now - lastScanTime < 2500) return;
+  lastScannedIsbn = isbn;
+  lastScanTime = now;
+
   if (!isValidISBN(isbn)) {
     showScanFeedback(`❌ 格式不合法: ${isbn}`, 'error');
-    setTimeout(() => { 
-      isProcessingScan = false; 
-      try { html5QrcodeScanner.resume(); } catch(e){} 
-    }, 1500);
     return;
   }
 
   if (scanMode === 'add') {
-    showScanFeedback(`⏳ 正在查询并保存 [${isbn}]…`, 'busy');
-    try {
-      const info = await lookupWithFallback(isbn);
-      const existing = await findByISBN(isbn);
-      
-      let shouldSave = true;
-      if (existing.length > 0) {
-        const ok = await confirmDuplicate(isbn, existing);
-        if (!ok) shouldSave = false;
-      }
-
-      if (shouldSave) {
-        await insertBook({
-          title: info.title, author: info.author, isbn: isbn, registered_at: todayISO()
-        });
-        showScanFeedback(`✔ 已保存: ${info.title}`, 'success');
-        searchBooks();
-      } else {
-        showScanFeedback('已取消保存', 'error');
-      }
-    } catch (err) {
-      showScanFeedback(`❌ 失败: ${err.message}`, 'error');
-    } finally {
-      setTimeout(() => {
-        isProcessingScan = false;
-        if ($('scanModal').classList.contains('show')) {
-          try { html5QrcodeScanner.resume(); } catch(e){}
-        }
-      }, 1500);
-    }
-  } 
-  else if (scanMode === 'box') {
-    showScanFeedback(`⏳ 处理装箱 [${isbn}]…`, 'busy');
-    try {
-      const records = await findByISBN(isbn);
-      if (records.length === 0) {
-        showScanFeedback('❌ 未找到该图书，请先添加', 'error');
-      } else {
-        const isCurrentlyBoxed = records[0].is_boxed === true;
-        if (isCurrentlyBoxed) {
-          const ok = await showConfirm('取消装箱', '该图书已装箱，是否取消装箱状态？', '取消装箱');
-          if (ok) {
-            for (const r of records) await updateBoxStatus(r.id, false);
-            showScanFeedback('✔ 已取消装箱', 'success');
-          } else {
-            showScanFeedback('已取消操作', 'error');
-          }
-        } else {
-          for (const r of records) await updateBoxStatus(r.id, true);
-          showScanFeedback('✔ 已成功装箱', 'success');
-        }
-        searchBooks();
-      }
-    } catch (err) {
-      showScanFeedback(`❌ 失败: ${err.message}`, 'error');
-    } finally {
-      setTimeout(() => {
-        isProcessingScan = false;
-        if ($('scanModal').classList.contains('show')) {
-          try { html5QrcodeScanner.resume(); } catch(e){}
-        }
-      }, 1500);
-    }
-  } 
+    addQueue.push({ isbn, date: todayISO() });
+    updateQueueBar();
+    showScanFeedback(`✔ 已加入添加队列: ${isbn}`, 'success');
+    processAddQueue();
+    // 清空添加框，便于连续扫描
+    el.isbn.value = '';
+    el.isbn.dispatchEvent(new Event('input'));
+  }
   else if (scanMode === 'search') {
-    // 连续扫码查询：清空输入框，加入后台队列，不关闭扫码界面
+    // 清空查询框，加入查询队列，不关闭扫码界面
     el.q.value = '';
-    enqueueSearch(isbn);
-    showScanFeedback(`✔ 已加入队列: ${isbn}`, 'success');
-    setTimeout(() => {
-      isProcessingScan = false;
-      if ($('scanModal').classList.contains('show')) {
-        try { html5QrcodeScanner.resume(); } catch(e){}
+    searchQueue.push({ isbn });
+    updateQueueBar();
+    processSearchQueue();
+    showScanFeedback(`✔ 已加入查询队列: ${isbn}`, 'success');
+  }
+  else if (scanMode === 'box') {
+    // 装箱模式：为避免重复触发，使用锁标记
+    if (window.__boxLock) return;
+    window.__boxLock = true;
+    handleBoxScanned(isbn).finally(() => {
+      window.__boxLock = false;
+    });
+  }
+}
+
+async function handleBoxScanned(isbn) {
+  showScanFeedback(`⏳ 处理装箱 [${isbn}]…`, 'busy');
+  try {
+    const records = await findByISBN(isbn);
+    if (records.length === 0) {
+      showScanFeedback('❌ 未找到该图书，请先添加', 'error');
+    } else {
+      const isCurrentlyBoxed = records[0].is_boxed === true;
+      if (isCurrentlyBoxed) {
+        const ok = await showConfirm('取消装箱', '该图书已装箱，是否取消装箱状态？', '取消装箱');
+        if (ok) {
+          for (const r of records) await updateBoxStatus(r.id, false);
+          showScanFeedback('✔ 已取消装箱', 'success');
+        } else {
+          showScanFeedback('已取消操作', 'error');
+        }
+      } else {
+        for (const r of records) await updateBoxStatus(r.id, true);
+        showScanFeedback('✔ 已成功装箱', 'success');
       }
-    }, 1200);
+      searchBooks();
+    }
+  } catch (err) {
+    showScanFeedback(`❌ 失败: ${err.message}`, 'error');
   }
 }
 
 async function closeCameraScan() {
   $('scanModal').classList.remove('show');
   scanFeedbackEl.className = '';
-  isProcessingScan = false;
+  releaseWakeLock();
   if (html5QrcodeScanner) {
     try { await html5QrcodeScanner.stop(); } catch(e) {}
-    html5QrcodeScanner.clear();
+    try { html5QrcodeScanner.clear(); } catch(e) {}
   }
 }
 
@@ -996,6 +1090,7 @@ window.editBook = editBook;
 
 (function init() {
   el.date.value = todayISO();
+  updateQueueBar();
   searchBooks();
 })();
 </script>
