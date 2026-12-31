@@ -690,26 +690,25 @@ async function processSearchQueue() {
     try {
       const local = await findByISBN(task.isbn);
       if (local.length > 0) {
-        el.q.value = task.isbn;
-        await searchBooks();
+        // 直接传参查询，不动输入框
+        await searchBooks(task.isbn);
         el.q.value = '';
         setStatus(el.qStatus, `📚 本地已有：${escapeHtml(local[0].title)} / ${escapeHtml(local[0].author || '未知作者')}`, 'success');
       } else {
         const info = await lookupWithFallback(task.isbn);
-        setStatus(el.qStatus, `🌐 联网查询：${escapeHtml(info.title)} / ${escapeHtml(info.author || '未知作者')}（未入库）`, 'info');
         el.q.value = '';
+        setStatus(el.qStatus, `🌐 联网查询：${escapeHtml(info.title)} / ${escapeHtml(info.author || '未知作者')}（未入库）`, 'info');
       }
     } catch (err) {
       alert(`查询失败（${task.isbn}）：${err.message}`);
-      setStatus(el.qStatus, `❌ 查询失败（${task.isbn}）：${escapeHtml(err.message)}`, 'error');
       el.q.value = '';
+      setStatus(el.qStatus, `❌ 查询失败（${task.isbn}）：${escapeHtml(err.message)}`, 'error');
     }
     updateQueueBar();
   }
   searchQueueRunning = false;
   updateQueueBar();
 }
-
 // ================= UI =================
 const el = {
   source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
@@ -847,8 +846,9 @@ function renderRows(rows) {
   `).join('');
 }
 
-async function searchBooks() {
-  const rawKeyword = el.q.value.trim().replace(/[,()*%]/g, ' ').trim();
+async function searchBooks(keywordOverride) {
+  const rawInput = (keywordOverride !== undefined ? String(keywordOverride) : el.q.value);
+  const rawKeyword = rawInput.trim().replace(/[,()*%]/g, ' ').trim();
   let url = `${SB_URL}/rest/v1/${TABLE}?select=id,title,author,isbn,registered_at,is_boxed&order=id.desc&limit=300`;
   
   if (rawKeyword) {
@@ -889,7 +889,6 @@ async function searchBooks() {
     setStatus(el.qStatus, '查询失败：' + escapeHtml(err.message), 'error');
   }
 }
-
 // ================= 手机摄像头适配扫码 =================
 const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 const isWeChat = /micromessenger/i.test(navigator.userAgent);
