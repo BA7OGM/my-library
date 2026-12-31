@@ -168,8 +168,8 @@
               <option value="douban" selected>豆瓣图书</option>
               <option value="isbnlab">ISBN Lab</option>
               <option value="isbnmcp">ISBN MCP TW</option>
-              <option value="isbntw">isbn.tw</option>
               <option value="yurizaka">百合坂</option>
+              <option value="isbntw">isbn.tw</option>
             </select>
           </div>
 
@@ -233,7 +233,7 @@
         <div class="searchbar">
           <div class="input-group">
             <input id="q" type="search" placeholder="搜索书名 / 作者 / ISBN… (支持繁简)" />
-            <button class="icon-btn" id="btnScanSearch" type="button" title="扫描条形码搜索">
+            <button class="icon-btn" id="btnScanSearch" type="button" title="连续扫码搜索">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
             </button>
           </div>
@@ -573,19 +573,85 @@ const SOURCES = {
       return await fetchProxy(`${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`);
     }
   },
-  isbntw: {
-    name: 'isbn.tw',
-    async lookup(isbn) {
-      return await fetchProxy(`${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`);
-    }
-  },
   yurizaka: {
     name: '百合坂',
     async lookup(isbn) {
       return await fetchProxy(`${SB_URL}/functions/v1/yurizaka-proxy?isbn=${isbn}`);
     }
+  },
+  isbntw: {
+    name: 'isbn.tw',
+    async lookup(isbn) {
+      return await fetchProxy(`${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`);
+    }
   }
 };
+
+// 自动多源回退查询
+const FALLBACK_ORDER = ['douban', 'isbnlab', 'isbnmcp', 'yurizaka', 'isbntw'];
+
+async function lookupWithFallback(isbn) {
+  let lastError = null;
+  for (const key of FALLBACK_ORDER) {
+    try {
+      const info = await SOURCES[key].lookup(isbn);
+      if (info && info.title && info.title !== '未知书名') {
+        return info;
+      }
+      // 若只查到未知书名，视为失败继续
+    } catch (err) {
+      lastError = err;
+      console.warn(`[${SOURCES[key].name}] 查询失败:`, err.message);
+    }
+  }
+  // 最终兜底：Google Books API
+  try {
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+    if (r.ok) {
+      const data = await r.json();
+      if (data.items && data.items.length > 0) {
+        const v = data.items[0].volumeInfo || {};
+        if (v.title) {
+          return { title: v.title, author: (v.authors || []).join(', ') || '未知作者' };
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('Google Books 兜底失败', e);
+  }
+  throw lastError || new Error('所有数据源均未找到该图书');
+}
+
+// ================= 查询队列（用于查询区域连续扫码） =================
+let searchQueue = [];
+let isProcessingQueue = false;
+
+function enqueueSearch(isbn) {
+  searchQueue.push(isbn);
+  processSearchQueue();
+}
+
+async function processSearchQueue() {
+  if (isProcessingQueue) return;
+  isProcessingQueue = true;
+  while (searchQueue.length > 0) {
+    const isbn = searchQueue.shift();
+    try {
+      // 先用多源回退查询获取书名作者
+      const info = await lookupWithFallback(isbn);
+      // 将结果展示到数据库查询表格中（如果能找到就更新表格，否则清空输入框并提示）
+      el.q.value = isbn;
+      await searchBooks();
+      el.q.value = ''; // 清空输入框以便连续扫描
+      setStatus(el.qStatus, `扫描成功: ${isbn} → 《${info.title}》 / ${info.author}（已加入数据库结果）`, 'success');
+      el.q.value = '';
+    } catch (err) {
+      alert(`查询失败（${isbn}）：${err.message}`);
+      el.q.value = '';
+    }
+  }
+  isProcessingQueue = false;
+}
 
 const el = {
   source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
@@ -630,7 +696,7 @@ async function handleQueryAndSave() {
   
   setStatus(el.addStatus, `正在查询…`, 'busy');
   try {
-    const info = await SOURCES[el.source.value].lookup(isbn);
+    const info = await lookupWithFallback(isbn);
     el.title.value = info.title; el.author.value = info.author || '';
     
     const saved = await saveBookWithDupCheck({
@@ -779,7 +845,7 @@ function showScanFeedback(msg, type) {
 
 function startCameraScan(mode) {
   scanMode = mode;
-  $('scanTitle').textContent = mode === 'add' ? '连续扫描添加' : (mode === 'box' ? '扫描装箱' : '扫描查询');
+  $('scanTitle').textContent = mode === 'add' ? '连续扫描添加' : (mode === 'box' ? '扫描装箱' : '连续扫码查询队列');
   
   $('scanModal').classList.add('show');
   scanFeedbackEl.className = '';
@@ -813,14 +879,14 @@ async function onScanSuccess(decodedText) {
     setTimeout(() => { 
       isProcessingScan = false; 
       try { html5QrcodeScanner.resume(); } catch(e){} 
-    }, 2000);
+    }, 1500);
     return;
   }
 
   if (scanMode === 'add') {
-    showScanFeedback(`⏳ 正在处理 [${isbn}]…`, 'busy');
+    showScanFeedback(`⏳ 正在查询并保存 [${isbn}]…`, 'busy');
     try {
-      const info = await SOURCES[el.source.value].lookup(isbn);
+      const info = await lookupWithFallback(isbn);
       const existing = await findByISBN(isbn);
       
       let shouldSave = true;
@@ -846,7 +912,7 @@ async function onScanSuccess(decodedText) {
         if ($('scanModal').classList.contains('show')) {
           try { html5QrcodeScanner.resume(); } catch(e){}
         }
-      }, 2000);
+      }, 1500);
     }
   } 
   else if (scanMode === 'box') {
@@ -879,14 +945,20 @@ async function onScanSuccess(decodedText) {
         if ($('scanModal').classList.contains('show')) {
           try { html5QrcodeScanner.resume(); } catch(e){}
         }
-      }, 2000);
+      }, 1500);
     }
   } 
   else if (scanMode === 'search') {
-    closeCameraScan();
-    el.q.value = isbn;
-    searchBooks();
-    return;
+    // 连续扫码查询：清空输入框，加入后台队列，不关闭扫码界面
+    el.q.value = '';
+    enqueueSearch(isbn);
+    showScanFeedback(`✔ 已加入队列: ${isbn}`, 'success');
+    setTimeout(() => {
+      isProcessingScan = false;
+      if ($('scanModal').classList.contains('show')) {
+        try { html5QrcodeScanner.resume(); } catch(e){}
+      }
+    }, 1200);
   }
 }
 
