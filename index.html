@@ -169,6 +169,7 @@
               <option value="isbnlab">ISBN Lab</option>
               <option value="isbnmcp">ISBN MCP TW</option>
               <option value="isbntw">isbn.tw</option>
+              <option value="yurizaka">百合坂</option>
             </select>
           </div>
 
@@ -291,7 +292,6 @@
     <h3 id="scanTitle">扫描条形码</h3>
     <p class="muted" style="margin-bottom:12px;">请将条形码对准摄像头</p>
     <div id="reader"></div>
-    <!-- 强化扫码反馈区域 -->
     <div id="scanFeedback"></div>
     <div class="modal-actions">
       <button class="btn" id="btnCloseScan" type="button">关闭</button>
@@ -578,6 +578,12 @@ const SOURCES = {
     async lookup(isbn) {
       return await fetchProxy(`${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`);
     }
+  },
+  yurizaka: {
+    name: '百合坂',
+    async lookup(isbn) {
+      return await fetchProxy(`${SB_URL}/functions/v1/yurizaka-proxy?isbn=${isbn}`);
+    }
   }
 };
 
@@ -769,7 +775,6 @@ const scanFeedbackEl = $('scanFeedback');
 function showScanFeedback(msg, type) {
   scanFeedbackEl.className = type;
   scanFeedbackEl.textContent = msg;
-  // 不再主动清除，让新状态覆盖，或者手动清除时清除
 }
 
 function startCameraScan(mode) {
@@ -795,12 +800,10 @@ function startCameraScan(mode) {
   });
 }
 
-// 强化后的扫码成功处理逻辑
 async function onScanSuccess(decodedText) {
   if (isProcessingScan) return;
   isProcessingScan = true;
   
-  // 暂停摄像头 (加上 try-catch 防止手机端报错中断)
   try { html5QrcodeScanner.pause(); } catch(e) { console.warn("Pause error:", e); }
 
   const isbn = decodedText.replace(/[^0-9Xx]/g, '').toUpperCase();
@@ -817,10 +820,7 @@ async function onScanSuccess(decodedText) {
   if (scanMode === 'add') {
     showScanFeedback(`⏳ 正在处理 [${isbn}]…`, 'busy');
     try {
-      // 1. 查询
       const info = await SOURCES[el.source.value].lookup(isbn);
-      
-      // 2. 查重
       const existing = await findByISBN(isbn);
       
       let shouldSave = true;
@@ -829,7 +829,6 @@ async function onScanSuccess(decodedText) {
         if (!ok) shouldSave = false;
       }
 
-      // 3. 保存
       if (shouldSave) {
         await insertBook({
           title: info.title, author: info.author, isbn: isbn, registered_at: todayISO()
@@ -842,7 +841,6 @@ async function onScanSuccess(decodedText) {
     } catch (err) {
       showScanFeedback(`❌ 失败: ${err.message}`, 'error');
     } finally {
-      // 无论成功失败，延迟 2 秒后恢复扫码（给用户看提示的时间）
       setTimeout(() => {
         isProcessingScan = false;
         if ($('scanModal').classList.contains('show')) {
