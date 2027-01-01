@@ -122,16 +122,7 @@
       </div>
       <div class="card-body">
         <div id="tab-add" class="tab-content active">
-          <div class="field">
-            <label for="source">查询数据源</label>
-            <select id="source">
-              <option value="douban" selected>豆瓣图书</option>
-              <option value="isbnlab">ISBN Lab</option>
-              <option value="isbnmcp">ISBN MCP TW</option>
-              <option value="yurizaka">百合坂</option>
-              <option value="isbntw">isbn.tw</option>
-            </select>
-          </div>
+          <div class="hint" style="margin:-2px 0 12px;">自动查询顺序：豆瓣图书 → ISBN Lab → 百合坂 → ISBN MCP TW → isbn.tw → Bing</div>
           <div class="field">
             <label for="isbn">ISBN <span class="req">*</span></label>
             <div class="input-group">
@@ -247,11 +238,46 @@ function sbHeaders(extra = {}) {
   }, extra);
 }
 
+function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const opts = { ...options };
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    opts.signal = AbortSignal.timeout(timeoutMs);
+  }
+  return fetch(url, opts);
+}
+
 function escapeHtml(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
+
+// 统一、彻底地清空输入框（兼容手机浏览器与自动填充）
+function clearInputValue(input) {
+  if (!input) return;
+  input.value = '';
+  input.defaultValue = '';
+  input.setAttribute('value', '');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function clearScanInput(input) {
+  if (!input) return;
+  clearInputValue(input);
+  // 延迟再清两次，防止手机浏览器输入法或自动填充回写
+  setTimeout(() => clearInputValue(input), 80);
+  setTimeout(() => clearInputValue(input), 400);
+}
+
+// OpenCC 转换器只创建一次，避免每次搜索重复初始化
+let toTrad = null, toSimp = null;
+try {
+  if (window.OpenCC) {
+    toTrad = OpenCC.Converter({ from: 'cn', to: 'tw' });
+    toSimp = OpenCC.Converter({ from: 'tw', to: 'cn' });
+  }
+} catch (e) {}
 
 function todayISO() {
   const d = new Date();
@@ -299,7 +325,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 
 async function nextId() {
   const url = `${SB_URL}/rest/v1/${TABLE}?select=id&order=id.desc&limit=1`;
-  const r = await fetch(url, { headers: sbHeaders() });
+  const r = await fetchWithTimeout(url, { headers: sbHeaders() });
   if (!r.ok) throw new Error('读取记录失败');
   const rows = await r.json();
   return rows.length ? Number(rows[0].id) + 1 : 1;
@@ -307,7 +333,7 @@ async function nextId() {
 
 async function findByISBN(isbn) {
   const url = `${SB_URL}/rest/v1/${TABLE}?select=id,title,author,isbn,is_boxed&isbn=eq.${encodeURIComponent(isbn)}`;
-  const r = await fetch(url, { headers: sbHeaders() });
+  const r = await fetchWithTimeout(url, { headers: sbHeaders() });
   if (!r.ok) throw new Error('查重失败');
   return await r.json();
 }
@@ -316,7 +342,7 @@ async function insertBook(book) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const id = await nextId();
     const payload = { id: id, title: book.title, author: book.author || null, isbn: book.isbn, registered_at: book.registered_at, is_boxed: false };
-    const r = await fetch(`${SB_URL}/rest/v1/${TABLE}`, {
+    const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${TABLE}`, {
       method: 'POST',
       headers: sbHeaders({ 'Prefer': 'return=representation' }),
       body: JSON.stringify(payload)
@@ -330,14 +356,14 @@ async function insertBook(book) {
 
 async function updateBoxStatus(id, status) {
   const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
-  const r = await fetch(url, { method: 'PATCH', headers: sbHeaders({ 'Prefer': 'return=representation' }), body: JSON.stringify({ is_boxed: status }) });
+  const r = await fetchWithTimeout(url, { method: 'PATCH', headers: sbHeaders({ 'Prefer': 'return=representation' }), body: JSON.stringify({ is_boxed: status }) });
   if (!r.ok) throw new Error('更新状态失败');
   return await r.json();
 }
 
 async function updateBookData(id, payload) {
   const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
-  const r = await fetch(url, { method: 'PATCH', headers: sbHeaders({ 'Prefer': 'return=representation' }), body: JSON.stringify(payload) });
+  const r = await fetchWithTimeout(url, { method: 'PATCH', headers: sbHeaders({ 'Prefer': 'return=representation' }), body: JSON.stringify(payload) });
   if (!r.ok) throw new Error(await r.text() || '更新失败');
   return await r.json();
 }
@@ -347,7 +373,7 @@ async function deleteBook(id) {
   if (!ok) return;
   try {
     const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
-    const r = await fetch(url, { method: 'DELETE', headers: sbHeaders() });
+    const r = await fetchWithTimeout(url, { method: 'DELETE', headers: sbHeaders() });
     if (!r.ok) throw new Error('删除失败');
     searchBooks();
   } catch (err) { alert(err.message); }
@@ -422,7 +448,7 @@ function confirmDuplicate(isbn, existing) {
 async function fetchProxy(proxyUrl) {
   const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
   let r;
-  try { r = await fetch(proxyUrl, { headers }); } catch (e) { throw new Error('网络连接失败。请检查网络。'); }
+  try { r = await fetchWithTimeout(proxyUrl, { headers }, 15000); } catch (e) { throw new Error('网络连接失败或查询超时。请检查网络。'); }
   let errorData = null;
   try { errorData = await r.json(); } catch (e) {}
   if (!r.ok) {
@@ -437,12 +463,12 @@ async function fetchProxy(proxyUrl) {
 const SOURCES = {
   douban: { name: '豆瓣图书', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/douban-proxy?isbn=${isbn}`); } },
   isbnlab: { name: 'ISBN Lab', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/isbnlab-proxy?isbn=${isbn}`); } },
-  isbnmcp: { name: 'ISBN MCP TW', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`); } },
   yurizaka: { name: '百合坂', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/yurizaka-proxy?isbn=${isbn}`); } },
+  isbnmcp: { name: 'ISBN MCP TW', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`); } },
   isbntw: { name: 'isbn.tw', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`); } }
 };
 
-const FALLBACK_ORDER = ['douban', 'isbnlab', 'isbnmcp', 'yurizaka', 'isbntw'];
+const FALLBACK_ORDER = ['douban', 'isbnlab', 'yurizaka', 'isbnmcp', 'isbntw'];
 
 async function lookupWithFallback(isbn) {
   let lastError = null;
@@ -452,16 +478,14 @@ async function lookupWithFallback(isbn) {
       if (info && info.title && info.title !== '未知书名') return info;
     } catch (err) { lastError = err; console.warn(`[${SOURCES[key].name}] 查询失败:`, err.message); }
   }
+  // 最后兜底：Bing 搜索（由 Supabase Edge Function 代理抓取并校验 ISBN）
   try {
-    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
-    if (r.ok) {
-      const data = await r.json();
-      if (data.items && data.items.length > 0) {
-        const v = data.items[0].volumeInfo || {};
-        if (v.title) return { title: v.title, author: (v.authors || []).join(', ') || '未知作者' };
-      }
-    }
-  } catch (e) { console.warn('Google Books 兜底失败', e); }
+    const info = await fetchProxy(`${SB_URL}/functions/v1/bing-proxy?isbn=${isbn}`);
+    if (info && info.title && info.title !== '未知书名') return info;
+  } catch (err) {
+    lastError = err;
+    console.warn('Bing 兜底失败:', err.message);
+  }
   throw lastError || new Error('所有数据源均未找到该图书');
 }
 
@@ -469,11 +493,20 @@ let addQueue = [];
 let addQueueRunning = false;
 let searchQueue = [];
 let searchQueueRunning = false;
+let listRefreshTimer = 0;
+let searchSeq = 0;
 
 function updateQueueBar() {
   const bar = $('queueBar');
   if (!bar) return;
   bar.textContent = `添加队列：待处理 ${addQueue.length} ${addQueueRunning ? '(处理中)' : ''} ｜ 查询队列：待处理 ${searchQueue.length} ${searchQueueRunning ? '(处理中)' : ''}`;
+}
+
+// 添加成功后合并短时间内的多次刷新，不阻塞后续队列任务
+function refreshQueryListAfterAdd() {
+  clearInputValue(el.q);
+  clearTimeout(listRefreshTimer);
+  listRefreshTimer = setTimeout(() => { searchBooks(''); }, 120);
 }
 
 async function processAddQueue() {
@@ -494,7 +527,7 @@ async function processAddQueue() {
       if (shouldSave) {
         const saved = await insertBook({ title: info.title, author: info.author || null, isbn: task.isbn, registered_at: task.date || todayISO() });
         setStatus(el.addStatus, `✔ 保存成功：《${saved.title}》`, 'success');
-        searchBooks();
+        refreshQueryListAfterAdd();
       } else {
         setStatus(el.addStatus, `已取消保存（${task.isbn}）`, 'info');
       }
@@ -520,16 +553,16 @@ async function processSearchQueue() {
       if (local.length > 0) {
         // 不把 ISBN 写回输入框；直接按 ISBN 过滤查询并刷新列表
         await searchBooks(task.isbn);
-        el.q.value = '';
+        clearInputValue(el.q);
         setStatus(el.qStatus, `📚 本地已有：${escapeHtml(local[0].title)} / ${escapeHtml(local[0].author || '未知作者')}`, 'success');
       } else {
         const info = await lookupWithFallback(task.isbn);
-        el.q.value = '';
+        clearInputValue(el.q);
         setStatus(el.qStatus, `🌐 联网查询：${escapeHtml(info.title)} / ${escapeHtml(info.author || '未知作者')}（未入库）`, 'info');
       }
     } catch (err) {
       alert(`查询失败（${task.isbn}）：${err.message}`);
-      el.q.value = '';
+      clearInputValue(el.q);
       setStatus(el.qStatus, `❌ 查询失败（${task.isbn}）：${escapeHtml(err.message)}`, 'error');
     }
     updateQueueBar();
@@ -539,7 +572,7 @@ async function processSearchQueue() {
 }
 
 const el = {
-  source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
+  isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
   isbnHint: $('isbnHint'), btnQuery: $('btnQuery'), btnManual: $('btnManual'), addStatus: $('addStatus'),
   q: $('q'), btnSearch: $('btnSearch'), rows: $('rows'), qStatus: $('qStatus'), count: $('count'),
   boxIsbn: $('boxIsbn'), btnToggleBox: $('btnToggleBox'), boxStatus: $('boxStatus')
@@ -585,7 +618,7 @@ async function handleQueryAndSave() {
       setStatus(el.addStatus, `✔ 保存成功：《${saved.title}》`, 'success');
       el.isbn.value = ''; el.title.value = ''; el.author.value = '';
       el.isbn.dispatchEvent(new Event('input'));
-      searchBooks();
+      refreshQueryListAfterAdd();
     } else setStatus(el.addStatus, '已取消保存', 'info');
   } catch (err) { setStatus(el.addStatus, `查询失败：${escapeHtml(err.message)}<br>可尝试手动填写书名并点击“手动保存”。`, 'error'); }
 }
@@ -596,7 +629,11 @@ async function handleManualSave() {
   if (!title) { setStatus(el.addStatus, '请填写书名', 'error'); return; }
   try {
     const saved = await saveBookWithDupCheck({ title: title, author: el.author.value.trim(), isbn: isbn, registered_at: el.date.value || todayISO() });
-    if (saved) { setStatus(el.addStatus, '✔ 保存成功', 'success'); resetForm(); searchBooks(); }
+    if (saved) {
+      setStatus(el.addStatus, '✔ 保存成功', 'success');
+      resetForm();
+      refreshQueryListAfterAdd();
+    }
     else setStatus(el.addStatus, '已取消保存', 'info');
   } catch (err) { setStatus(el.addStatus, '保存失败：' + escapeHtml(err.message), 'error'); }
 }
@@ -639,6 +676,7 @@ function renderRows(rows) {
 }
 
 async function searchBooks(keywordOverride) {
+  const seq = ++searchSeq;
   const rawInput = (keywordOverride !== undefined ? String(keywordOverride) : el.q.value);
   const rawKeyword = rawInput.trim().replace(/[,()*%]/g, ' ').trim();
   let url = `${SB_URL}/rest/v1/${TABLE}?select=id,title,author,isbn,registered_at,is_boxed&order=id.desc&limit=300`;
@@ -647,12 +685,16 @@ async function searchBooks(keywordOverride) {
     if (isNumeric) url += `&isbn=eq.${rawKeyword}`;
     else {
       let keywords = [rawKeyword];
-      if (window.OpenCC) {
+      if (toTrad) {
         try {
-          const toTrad = OpenCC.Converter({ from: 'cn', to: 'tw' });
-          const toSimp = OpenCC.Converter({ from: 'tw', to: 'cn' });
-          if (toTrad(rawKeyword) !== rawKeyword) keywords.push(toTrad(rawKeyword));
-          if (toSimp(rawKeyword) !== rawKeyword) keywords.push(toSimp(rawKeyword));
+          const trad = toTrad(rawKeyword);
+          if (trad !== rawKeyword) keywords.push(trad);
+        } catch (e) {}
+      }
+      if (toSimp) {
+        try {
+          const simp = toSimp(rawKeyword);
+          if (simp !== rawKeyword) keywords.push(simp);
         } catch (e) {}
       }
       keywords = [...new Set(keywords)];
@@ -666,11 +708,15 @@ async function searchBooks(keywordOverride) {
   }
   setStatus(el.qStatus, '查询中…', 'busy');
   try {
-    const r = await fetch(url, { headers: sbHeaders() });
+    const r = await fetchWithTimeout(url, { headers: sbHeaders() });
     if (!r.ok) throw new Error(`状态 ${r.status}: ${await r.text()}`);
-    renderRows(await r.json());
+    const rows = await r.json();
+    if (seq !== searchSeq) return;
+    renderRows(rows);
+    if (seq !== searchSeq) return;
     setStatus(el.qStatus, '', '');
   } catch (err) {
+    if (seq !== searchSeq) return;
     el.rows.innerHTML = `<tr><td colspan="7" class="empty">加载失败</td></tr>`;
     setStatus(el.qStatus, '查询失败：' + escapeHtml(err.message), 'error');
   }
@@ -731,21 +777,20 @@ function onScanSuccess(decodedText) {
 
   if (scanMode === 'add') {
     // 先清空输入框，再把 ISBN 加入后台队列
-    el.isbn.value = '';
-    el.isbn.dispatchEvent(new Event('input'));
+    clearScanInput(el.isbn);
     addQueue.push({ isbn, date: todayISO() });
     updateQueueBar();
     showScanFeedback(`✔ 已加入添加队列: ${isbn}`, 'success');
     processAddQueue();
   } else if (scanMode === 'search') {
     // 清空查询输入框，加入后台搜索队列；搜索函数不会回填该输入框
-    el.q.value = '';
+    clearScanInput(el.q);
     searchQueue.push({ isbn });
     updateQueueBar();
     processSearchQueue();
     showScanFeedback(`✔ 已加入查询队列: ${isbn}`, 'success');
   } else if (scanMode === 'box') {
-    el.boxIsbn.value = '';
+    clearScanInput(el.boxIsbn);
     if (window.__boxLock) return;
     window.__boxLock = true;
     handleBoxScanned(isbn).finally(() => { window.__boxLock = false; });
