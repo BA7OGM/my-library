@@ -16,105 +16,63 @@
   }
   *{box-sizing:border-box;}
   html,body{height:100%;}
-  body{
-    margin:0; background:var(--bg); color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
-  }
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;}
   .page{max-width:1560px;margin:0 auto;padding:22px 20px 56px;}
   .topbar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:4px 4px 10px;}
   .topbar h1{font-size:22px;margin:0;}
   .topbar .sub{margin:0;color:var(--muted);font-size:13px;}
-
-  .queue-bar {
-    max-width: 1000px; margin: 0 auto 16px; font-size: 12.5px;
-    color: var(--muted); background: #eef0f6; border: 1px solid var(--border);
-    border-radius: 8px; padding: 6px 12px; text-align: center;
-  }
-  
-  .layout{
-    display: flex; flex-direction: column; gap: 20px; max-width: 1000px; margin: 0 auto; align-items: center;
-  }
-  
+  .queue-bar{max-width:1000px;margin:0 auto 16px;font-size:12.5px;color:var(--muted);background:#eef0f6;border:1px solid var(--border);border-radius:8px;padding:6px 12px;text-align:center;}
+  .layout{display:flex;flex-direction:column;gap:20px;max-width:1000px;margin:0 auto;align-items:center;}
   .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0;width:100%;}
   .card-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#fbfcff,#fff);}
   .card-head h2{font-size:16px;margin:0;font-weight:650;}
   .card-body{padding:18px 20px 20px;}
-
-  .tabs { display: flex; border-bottom: 1px solid var(--border); background: #fbfcff; border-radius: var(--radius) var(--radius) 0 0; }
-  .tab-btn { flex: 1; padding: 12px; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; border: none; background: none; border-bottom: 2px solid transparent; transition: all 0.2s; }
-  .tab-btn:hover { color: var(--primary); }
-  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: #fff; }
-  .tab-content { display: none; }
-  .tab-content.active { display: block; }
-
+  .tabs{display:flex;border-bottom:1px solid var(--border);background:#fbfcff;border-radius:var(--radius) var(--radius) 0 0;}
+  .tab-btn{flex:1;padding:12px;text-align:center;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;transition:all .2s;}
+  .tab-btn:hover{color:var(--primary);}
+  .tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);background:#fff;}
+  .tab-content{display:none;}
+  .tab-content.active{display:block;}
   .field{margin-bottom:15px;}
   .field > label{display:block;font-size:13px;font-weight:600;color:#414861;margin-bottom:6px;}
   .req{color:var(--err);}
-  input[type=text],input[type=date],input[type=search],select{
-    width:100%; padding:10px 12px; font-size:14px; font-family:inherit; color:var(--text);
-    background:#fff; border:1px solid var(--border); border-radius:10px; outline:none;
-    transition:border-color .15s, box-shadow .15s;
-  }
-  input[type=text]:focus,input[type=date]:focus,input[type=search]:focus,select:focus{
-    border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft);
-  }
-  input:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+  input[type=text],input[type=date],input[type=search],select{width:100%;padding:10px 12px;font-size:14px;font-family:inherit;color:var(--text);background:#fff;border:1px solid var(--border);border-radius:10px;outline:none;transition:border-color .15s,box-shadow .15s;}
+  input[type=text]:focus,input[type=date]:focus,input[type=search]:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);}
+  input:disabled{background:#f3f4f6;color:#9ca3af;cursor:not-allowed;}
   input::placeholder{color:#a5abbb;}
   select{appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px;cursor:pointer;}
-
-  .input-group { position: relative; display: flex; align-items: center; width: 100%; }
-  .input-group input { padding-right: 42px; }
-  .icon-btn {
-    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-    background: none; border: none; cursor: pointer; padding: 6px;
-    display: flex; align-items: center; justify-content: center;
-    color: var(--muted); border-radius: 6px; transition: background .15s, color .15s;
-  }
-  .icon-btn:hover { background: #f1f3f8; color: var(--primary); }
-  
+  .input-group{position:relative;display:flex;align-items:center;width:100%;}
+  .input-group input{padding-right:42px;}
+  .icon-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;padding:6px;display:flex;align-items:center;justify-content:center;color:var(--muted);border-radius:6px;transition:background .15s,color .15s;}
+  .icon-btn:hover{background:#f1f3f8;color:var(--primary);}
   .hint{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px;}
   .hint.bad{color:var(--err);}
   .hint.good{color:var(--ok);}
   input.invalid{border-color:var(--err);background:var(--err-soft);}
   input.valid{border-color:var(--ok);}
-
   .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
-  .btn{
-    appearance:none;border:1px solid var(--border);background:#fff;color:var(--text);
-    font-size:14px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;
-    transition:background .15s,border-color .15s,transform .05s,box-shadow .15s;white-space:nowrap;
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-  }
+  .btn{appearance:none;border:1px solid var(--border);background:#fff;color:var(--text);font-size:14px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;transition:background .15s,border-color .15s,transform .05s,box-shadow .15s;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px;}
   .btn:hover{background:#f7f8fc;border-color:#d3d8e6;}
   .btn:active{transform:translateY(1px);}
   .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 6px 16px -8px rgba(79,70,229,.9);flex:1 1 180px;}
   .btn.primary:hover{background:var(--primary-dark);border-color:var(--primary-dark);}
   .btn:disabled{opacity:.55;cursor:not-allowed;transform:none;}
-
-  .action-btns { display: flex; gap: 6px; }
-  .btn-sm {
-    background: #fff; border: 1px solid var(--border); color: var(--text);
-    padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
-    transition: all 0.15s;
-  }
-  .btn-sm.edit { color: var(--primary); border-color: var(--primary); }
-  .btn-sm.edit:hover { background: var(--primary-soft); }
-  .btn-sm.del { color: var(--err); border-color: var(--err); }
-  .btn-sm.del:hover { background: var(--err-soft); }
-
+  .action-btns{display:flex;gap:6px;}
+  .btn-sm{background:#fff;border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;transition:all .15s;}
+  .btn-sm.edit{color:var(--primary);border-color:var(--primary);}
+  .btn-sm.edit:hover{background:var(--primary-soft);}
+  .btn-sm.del{color:var(--err);border-color:var(--err);}
+  .btn-sm.del:hover{background:var(--err-soft);}
   .status{margin-top:14px;font-size:13px;line-height:1.45;padding:0;border-radius:10px;word-break:break-word;transition:all .15s;}
   .status:not(:empty){padding:10px 12px;}
   .status.info{background:#eef2ff;color:#3730a3;}
   .status.success{background:var(--ok-soft);color:#0f766e;}
   .status.error{background:var(--err-soft);color:var(--err);}
   .status.busy{background:#fff7ed;color:var(--warn);}
-
   .searchbar{display:flex;gap:10px;margin-bottom:14px;}
-  .searchbar .input-group { flex: 1 1 auto; min-width: 0; }
-  .searchbar .btn { flex: 0 0 auto; }
+  .searchbar .input-group{flex:1 1 auto;min-width:0;}
+  .searchbar .btn{flex:0 0 auto;}
   .count{font-size:12px;color:var(--muted);font-weight:500;}
-
   .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;}
   table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:850px;}
   thead th{position:sticky;top:0;background:#f8f9fd;text-align:left;font-weight:600;color:#4b5268;padding:11px 12px;border-bottom:1px solid var(--border);white-space:nowrap;}
@@ -123,7 +81,6 @@
   tbody tr:hover{background:#fafbff;}
   td.mono,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#4b5268;}
   td.empty{text-align:center;color:var(--muted);padding:32px 12px;}
-
   .modal-backdrop{position:fixed;inset:0;background:rgba(18,22,34,.45);display:flex;align-items:center;justify-content:center;padding:18px;z-index:100;opacity:0;visibility:hidden;transition:opacity .16s,visibility .16s;backdrop-filter:blur(2px);}
   .modal-backdrop.show{opacity:1;visibility:visible;}
   .modal{background:#fff;border-radius:16px;width:100%;max-width:520px;box-shadow:0 24px 64px -16px rgba(16,24,40,.45);padding:22px;transform:translateY(8px) scale(.98);transition:transform .16s;max-height:85vh;overflow:auto;}
@@ -140,16 +97,12 @@
   .dup-check{display:flex;align-items:flex-start;gap:9px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:11px 13px;font-size:13.5px;cursor:pointer;user-select:none;}
   .dup-check input{margin-top:2px;width:16px;height:16px;accent-color:var(--primary);cursor:pointer;flex:0 0 auto;}
   .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
-
-  #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; background: #000; }
-  #reader video { object-fit: cover; }
-  .dots::after{content:'';animation:dots 1.2s steps(4,end) infinite;}
-  @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
-
-  #scanFeedback { display: none; padding: 12px; border-radius: 10px; margin-top: 10px; font-size: 15px; text-align: center; font-weight: 600; transition: all 0.3s; }
-  #scanFeedback.success { display: block; background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
-  #scanFeedback.error { display: block; background: var(--err-soft); color: var(--err); border: 1px solid var(--err); }
-  #scanFeedback.busy { display: block; background: #fff7ed; color: var(--warn); border: 1px solid var(--warn); }
+  #reader{width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px;background:#000;}
+  #reader video{object-fit:cover;}
+  #scanFeedback{display:none;padding:12px;border-radius:10px;margin-top:10px;font-size:15px;text-align:center;font-weight:600;transition:all .3s;}
+  #scanFeedback.success{display:block;background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok);}
+  #scanFeedback.error{display:block;background:var(--err-soft);color:var(--err);border:1px solid var(--err);}
+  #scanFeedback.busy{display:block;background:#fff7ed;color:var(--warn);border:1px solid var(--warn);}
 </style>
 </head>
 <body>
@@ -167,7 +120,6 @@
         <button class="tab-btn active" data-tab="tab-add">添加图书</button>
         <button class="tab-btn" data-tab="tab-box">装箱管理</button>
       </div>
-
       <div class="card-body">
         <div id="tab-add" class="tab-content active">
           <div class="field">
@@ -180,31 +132,17 @@
               <option value="isbntw">isbn.tw</option>
             </select>
           </div>
-
           <div class="field">
             <label for="isbn">ISBN <span class="req">*</span></label>
             <div class="input-group">
               <input id="isbn" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="ISBN-10 或 ISBN-13" />
-              <button class="icon-btn" id="btnScanAdd" type="button" title="扫描条形码">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-              </button>
+              <button class="icon-btn" id="btnScanAdd" type="button" title="扫描条形码">📷</button>
             </div>
             <div class="hint" id="isbnHint">输入后按 Enter 可直接查询并保存</div>
           </div>
-
-          <div class="field">
-            <label for="title">书名</label>
-            <input id="title" type="text" placeholder="查询后自动填充" />
-          </div>
-          <div class="field">
-            <label for="author">作者</label>
-            <input id="author" type="text" placeholder="查询后自动填充" />
-          </div>
-          <div class="field">
-            <label for="date">登记日期</label>
-            <input id="date" type="date" />
-          </div>
-
+          <div class="field"><label for="title">书名</label><input id="title" type="text" placeholder="查询后自动填充" /></div>
+          <div class="field"><label for="author">作者</label><input id="author" type="text" placeholder="查询后自动填充" /></div>
+          <div class="field"><label for="date">登记日期</label><input id="date" type="date" /></div>
           <div class="actions">
             <button class="btn primary" id="btnQuery" type="button">查询并保存</button>
             <button class="btn" id="btnManual" type="button">手动保存</button>
@@ -217,46 +155,30 @@
             <label for="boxIsbn">ISBN <span class="req">*</span></label>
             <div class="input-group">
               <input id="boxIsbn" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="输入或扫描 ISBN" />
-              <button class="icon-btn" id="btnScanBox" type="button" title="扫描条形码">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-              </button>
+              <button class="icon-btn" id="btnScanBox" type="button" title="扫描条形码">📷</button>
             </div>
             <div class="hint">输入后按 Enter 快速切换装箱状态</div>
           </div>
-          
-          <div class="actions">
-            <button class="btn primary" id="btnToggleBox" type="button">切换装箱状态</button>
-          </div>
+          <div class="actions"><button class="btn primary" id="btnToggleBox" type="button">切换装箱状态</button></div>
           <div class="status" id="boxStatus"></div>
         </div>
       </div>
     </section>
 
     <section class="card">
-      <div class="card-head">
-        <h2>查询图书</h2>
-        <span class="count" id="count"></span>
-      </div>
+      <div class="card-head"><h2>查询图书</h2><span class="count" id="count"></span></div>
       <div class="card-body">
         <div class="searchbar">
           <div class="input-group">
             <input id="q" type="search" placeholder="搜索书名 / 作者 / ISBN… (支持繁简)" />
-            <button class="icon-btn" id="btnScanSearch" type="button" title="连续扫码搜索">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-            </button>
+            <button class="icon-btn" id="btnScanSearch" type="button" title="连续扫码搜索">📷</button>
           </div>
           <button class="btn primary" id="btnSearch" type="button">搜索</button>
         </div>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th>ID</th><th>书名</th><th>作者</th><th>ISBN</th><th>登记日期</th><th>装箱</th><th style="width: 100px;">操作</th>
-              </tr>
-            </thead>
-            <tbody id="rows">
-              <tr><td colspan="7" class="empty">加载中…</td></tr>
-            </tbody>
+            <thead><tr><th>ID</th><th>书名</th><th>作者</th><th>ISBN</th><th>登记日期</th><th>装箱</th><th style="width:100px;">操作</th></tr></thead>
+            <tbody id="rows"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
           </table>
         </div>
         <div class="status" id="qStatus"></div>
@@ -268,25 +190,13 @@
 <div class="modal-backdrop" id="editModal">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:420px;">
     <h3>编辑图书信息</h3>
-    <div class="field">
-      <label>ISBN</label>
-      <input id="editIsbn" type="text" disabled />
-    </div>
-    <div class="field">
-      <label>书名 <span class="req">*</span></label>
-      <input id="editTitle" type="text" />
-    </div>
-    <div class="field">
-      <label>作者</label>
-      <input id="editAuthor" type="text" />
-    </div>
-    <div class="field">
-      <label>登记日期 <span class="req">*</span></label>
-      <input id="editDate" type="date" />
-    </div>
-    <div class="field" style="display:flex; align-items:center; gap:8px; margin-top:16px;">
-      <input type="checkbox" id="editBoxed" style="width:16px; height:16px; accent-color:var(--primary); cursor:pointer;" />
-      <label for="editBoxed" style="margin-bottom:0; cursor:pointer;">已装箱</label>
+    <div class="field"><label>ISBN</label><input id="editIsbn" type="text" disabled /></div>
+    <div class="field"><label>书名 <span class="req">*</span></label><input id="editTitle" type="text" /></div>
+    <div class="field"><label>作者</label><input id="editAuthor" type="text" /></div>
+    <div class="field"><label>登记日期 <span class="req">*</span></label><input id="editDate" type="date" /></div>
+    <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:16px;">
+      <input type="checkbox" id="editBoxed" style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer;" />
+      <label for="editBoxed" style="margin-bottom:0;cursor:pointer;">已装箱</label>
     </div>
     <div class="modal-actions">
       <button class="btn" id="btnEditCancel" type="button">取消</button>
@@ -296,15 +206,13 @@
 </div>
 
 <div class="modal-backdrop" id="scanModal">
-  <div class="modal" style="max-width: 500px;">
+  <div class="modal" style="max-width:500px;">
     <h3 id="scanTitle">扫描条形码</h3>
     <p class="muted" id="mobileHint" style="margin-bottom:6px;display:none;color:#b45309;"></p>
     <p class="muted" style="margin-bottom:12px;">请将图书背面的条形码对准摄像头</p>
     <div id="reader"></div>
     <div id="scanFeedback"></div>
-    <div class="modal-actions">
-      <button class="btn" id="btnCloseScan" type="button">关闭</button>
-    </div>
+    <div class="modal-actions"><button class="btn" id="btnCloseScan" type="button">关闭</button></div>
   </div>
 </div>
 
@@ -407,10 +315,7 @@ async function findByISBN(isbn) {
 async function insertBook(book) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const id = await nextId();
-    const payload = {
-      id: id, title: book.title, author: book.author || null,
-      isbn: book.isbn, registered_at: book.registered_at, is_boxed: false
-    };
+    const payload = { id: id, title: book.title, author: book.author || null, isbn: book.isbn, registered_at: book.registered_at, is_boxed: false };
     const r = await fetch(`${SB_URL}/rest/v1/${TABLE}`, {
       method: 'POST',
       headers: sbHeaders({ 'Prefer': 'return=representation' }),
@@ -425,22 +330,14 @@ async function insertBook(book) {
 
 async function updateBoxStatus(id, status) {
   const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
-  const r = await fetch(url, {
-    method: 'PATCH',
-    headers: sbHeaders({ 'Prefer': 'return=representation' }),
-    body: JSON.stringify({ is_boxed: status })
-  });
+  const r = await fetch(url, { method: 'PATCH', headers: sbHeaders({ 'Prefer': 'return=representation' }), body: JSON.stringify({ is_boxed: status }) });
   if (!r.ok) throw new Error('更新状态失败');
   return await r.json();
 }
 
 async function updateBookData(id, payload) {
   const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
-  const r = await fetch(url, {
-    method: 'PATCH',
-    headers: sbHeaders({ 'Prefer': 'return=representation' }),
-    body: JSON.stringify(payload)
-  });
+  const r = await fetch(url, { method: 'PATCH', headers: sbHeaders({ 'Prefer': 'return=representation' }), body: JSON.stringify(payload) });
   if (!r.ok) throw new Error(await r.text() || '更新失败');
   return await r.json();
 }
@@ -451,7 +348,7 @@ async function deleteBook(id) {
   try {
     const url = `${SB_URL}/rest/v1/${TABLE}?id=eq.${id}`;
     const r = await fetch(url, { method: 'DELETE', headers: sbHeaders() });
-    if (!r.ok) throw new Error(`删除失败`);
+    if (!r.ok) throw new Error('删除失败');
     searchBooks();
   } catch (err) { alert(err.message); }
 }
@@ -474,14 +371,12 @@ let currentEditId = null;
 function editBook(id) {
   const book = currentBooksData.find(b => b.id === id);
   if (!book) { alert('未找到该图书的数据，请刷新页面重试'); return; }
-  
   currentEditId = id;
   $('editIsbn').value = book.isbn;
   $('editTitle').value = book.title || '';
   $('editAuthor').value = book.author || '';
   $('editDate').value = book.registered_at || todayISO();
   $('editBoxed').checked = book.is_boxed === true;
-  
   $('editModal').classList.add('show');
 }
 
@@ -491,24 +386,16 @@ async function saveEdit() {
   const author = $('editAuthor').value.trim();
   const date = $('editDate').value;
   const isBoxed = $('editBoxed').checked;
-
   if (!title) { alert('书名不能为空'); return; }
   if (!date) { alert('登记日期不能为空'); return; }
-
   const btn = $('btnEditSave');
   btn.disabled = true; btn.textContent = '保存中…';
-
   try {
-    await updateBookData(currentEditId, {
-      title, author: author || null, registered_at: date, is_boxed: isBoxed
-    });
+    await updateBookData(currentEditId, { title, author: author || null, registered_at: date, is_boxed: isBoxed });
     $('editModal').classList.remove('show');
     searchBooks();
-  } catch (err) {
-    alert('保存失败：' + err.message);
-  } finally {
-    btn.disabled = false; btn.textContent = '保存修改'; currentEditId = null;
-  }
+  } catch (err) { alert('保存失败：' + err.message); }
+  finally { btn.disabled = false; btn.textContent = '保存修改'; currentEditId = null; }
 }
 
 $('btnEditCancel').addEventListener('click', () => { $('editModal').classList.remove('show'); });
@@ -518,18 +405,11 @@ function confirmDuplicate(isbn, existing) {
   return new Promise((resolve) => {
     const modal = $('modal'), body = $('modalBody'), actions = $('modalActions');
     $('modalTitle').textContent = '该 ISBN 已存在';
-    body.innerHTML = `
-      <p>ISBN <code>${escapeHtml(isbn)}</code> 在库中已有 <b>${existing.length}</b> 条记录：</p>
-      <ul class="dup-list">
-        ${existing.map(b => `<li><span class="dup-id">#${escapeHtml(b.id)}</span>${escapeHtml(b.title || '')}</li>`).join('')}
-      </ul>
-      <label class="dup-check">
-        <input type="checkbox" id="dupConfirm" />
-        <span>我确认这是一本<b>复本</b>，仍要添加</span>
-      </label>`;
+    body.innerHTML = `<p>ISBN <code>${escapeHtml(isbn)}</code> 在库中已有 <b>${existing.length}</b> 条记录：</p>
+      <ul class="dup-list">${existing.map(b => `<li><span class="dup-id">#${escapeHtml(b.id)}</span>${escapeHtml(b.title || '')}</li>`).join('')}</ul>
+      <label class="dup-check"><input type="checkbox" id="dupConfirm" /><span>我确认这是一本<b>复本</b>，仍要添加</span></label>`;
     actions.innerHTML = `<button class="btn" id="dupCancel">取消</button><button class="btn primary" id="dupOk" disabled>确认添加</button>`;
     modal.classList.add('show');
-
     const check = body.querySelector('#dupConfirm');
     const okBtn = actions.querySelector('#dupOk');
     check.addEventListener('change', () => { okBtn.disabled = !check.checked; });
@@ -542,58 +422,24 @@ function confirmDuplicate(isbn, existing) {
 async function fetchProxy(proxyUrl) {
   const headers = { 'Authorization': 'Bearer ' + SB_KEY, 'apikey': SB_KEY };
   let r;
-  try {
-    r = await fetch(proxyUrl, { headers });
-  } catch (e) {
-    throw new Error(`网络连接失败。请检查网络。`);
-  }
-
+  try { r = await fetch(proxyUrl, { headers }); } catch (e) { throw new Error('网络连接失败。请检查网络。'); }
   let errorData = null;
   try { errorData = await r.json(); } catch (e) {}
-
   if (!r.ok) {
     if (errorData && errorData.error) throw new Error(errorData.error);
-    if (r.status === 404) {
-      throw new Error(`请求失败 (404)。请检查该函数是否存在并关闭了 JWT。`);
-    }
+    if (r.status === 404) throw new Error('请求失败 (404)。请检查该函数是否存在并关闭了 JWT。');
     throw new Error(`代理服务器错误：状态码 ${r.status}`);
   }
-  
   if (!errorData.success) throw new Error(errorData.error || '获取数据失败');
   return { title: errorData.title, author: errorData.author };
 }
 
 const SOURCES = {
-  douban: {
-    name: '豆瓣图书',
-    async lookup(isbn) {
-      return await fetchProxy(`${SB_URL}/functions/v1/douban-proxy?isbn=${isbn}`);
-    }
-  },
-  isbnlab: {
-    name: 'ISBN Lab',
-    async lookup(isbn) {
-      return await fetchProxy(`${SB_URL}/functions/v1/isbnlab-proxy?isbn=${isbn}`);
-    }
-  },
-  isbnmcp: {
-    name: 'ISBN MCP TW',
-    async lookup(isbn) {
-      return await fetchProxy(`${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`);
-    }
-  },
-  yurizaka: {
-    name: '百合坂',
-    async lookup(isbn) {
-      return await fetchProxy(`${SB_URL}/functions/v1/yurizaka-proxy?isbn=${isbn}`);
-    }
-  },
-  isbntw: {
-    name: 'isbn.tw',
-    async lookup(isbn) {
-      return await fetchProxy(`${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`);
-    }
-  }
+  douban: { name: '豆瓣图书', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/douban-proxy?isbn=${isbn}`); } },
+  isbnlab: { name: 'ISBN Lab', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/isbnlab-proxy?isbn=${isbn}`); } },
+  isbnmcp: { name: 'ISBN MCP TW', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/isbnmcp-proxy?isbn=${isbn}`); } },
+  yurizaka: { name: '百合坂', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/yurizaka-proxy?isbn=${isbn}`); } },
+  isbntw: { name: 'isbn.tw', async lookup(isbn) { return await fetchProxy(`${SB_URL}/functions/v1/isbntw-proxy?isbn=${isbn}`); } }
 };
 
 const FALLBACK_ORDER = ['douban', 'isbnlab', 'isbnmcp', 'yurizaka', 'isbntw'];
@@ -603,33 +449,22 @@ async function lookupWithFallback(isbn) {
   for (const key of FALLBACK_ORDER) {
     try {
       const info = await SOURCES[key].lookup(isbn);
-      if (info && info.title && info.title !== '未知书名') {
-        return info;
-      }
-    } catch (err) {
-      lastError = err;
-      console.warn(`[${SOURCES[key].name}] 查询失败:`, err.message);
-    }
+      if (info && info.title && info.title !== '未知书名') return info;
+    } catch (err) { lastError = err; console.warn(`[${SOURCES[key].name}] 查询失败:`, err.message); }
   }
-  // 最终兜底：Google Books
   try {
     const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
     if (r.ok) {
       const data = await r.json();
       if (data.items && data.items.length > 0) {
         const v = data.items[0].volumeInfo || {};
-        if (v.title) {
-          return { title: v.title, author: (v.authors || []).join(', ') || '未知作者' };
-        }
+        if (v.title) return { title: v.title, author: (v.authors || []).join(', ') || '未知作者' };
       }
     }
-  } catch (e) {
-    console.warn('Google Books 兜底失败', e);
-  }
+  } catch (e) { console.warn('Google Books 兜底失败', e); }
   throw lastError || new Error('所有数据源均未找到该图书');
 }
 
-// ================= 全局队列 =================
 let addQueue = [];
 let addQueueRunning = false;
 let searchQueue = [];
@@ -645,7 +480,6 @@ async function processAddQueue() {
   if (addQueueRunning) return;
   addQueueRunning = true;
   updateQueueBar();
-
   while (addQueue.length > 0) {
     const task = addQueue.shift();
     updateQueueBar();
@@ -658,12 +492,7 @@ async function processAddQueue() {
         if (!ok) shouldSave = false;
       }
       if (shouldSave) {
-        const saved = await insertBook({
-          title: info.title,
-          author: info.author || null,
-          isbn: task.isbn,
-          registered_at: task.date || todayISO()
-        });
+        const saved = await insertBook({ title: info.title, author: info.author || null, isbn: task.isbn, registered_at: task.date || todayISO() });
         setStatus(el.addStatus, `✔ 保存成功：《${saved.title}》`, 'success');
         searchBooks();
       } else {
@@ -683,14 +512,13 @@ async function processSearchQueue() {
   if (searchQueueRunning) return;
   searchQueueRunning = true;
   updateQueueBar();
-
   while (searchQueue.length > 0) {
     const task = searchQueue.shift();
     updateQueueBar();
     try {
       const local = await findByISBN(task.isbn);
       if (local.length > 0) {
-        // 直接传参查询，不动输入框
+        // 不把 ISBN 写回输入框；直接按 ISBN 过滤查询并刷新列表
         await searchBooks(task.isbn);
         el.q.value = '';
         setStatus(el.qStatus, `📚 本地已有：${escapeHtml(local[0].title)} / ${escapeHtml(local[0].author || '未知作者')}`, 'success');
@@ -709,7 +537,7 @@ async function processSearchQueue() {
   searchQueueRunning = false;
   updateQueueBar();
 }
-// ================= UI =================
+
 const el = {
   source: $('source'), isbn: $('isbn'), title: $('title'), author: $('author'), date: $('date'),
   isbnHint: $('isbnHint'), btnQuery: $('btnQuery'), btnManual: $('btnManual'), addStatus: $('addStatus'),
@@ -723,12 +551,10 @@ el.isbn.addEventListener('input', () => {
   el.isbnHint.className = 'hint';
   if (!norm) { el.isbnHint.textContent = '输入后按 Enter 可直接查询并保存'; return; }
   if (isValidISBN(norm)) {
-    el.isbn.classList.add('valid'); el.isbnHint.classList.add('good');
-    el.isbnHint.textContent = `✔ ISBN 合法`;
-  } else {
-    if (norm.length >= 10) { el.isbn.classList.add('invalid'); el.isbnHint.classList.add('bad'); el.isbnHint.textContent = '✘ 校验位错误'; }
-    else { el.isbnHint.textContent = '正在输入…'; }
-  }
+    el.isbn.classList.add('valid'); el.isbnHint.classList.add('good'); el.isbnHint.textContent = '✔ ISBN 合法';
+  } else if (norm.length >= 10) {
+    el.isbn.classList.add('invalid'); el.isbnHint.classList.add('bad'); el.isbnHint.textContent = '✘ 校验位错误';
+  } else { el.isbnHint.textContent = '正在输入…'; }
 });
 
 async function saveBookWithDupCheck(book) {
@@ -750,88 +576,55 @@ function resetForm() {
 async function handleQueryAndSave() {
   const isbn = normalizeISBN(el.isbn.value);
   if (!isbn || !isValidISBN(isbn)) { setStatus(el.addStatus, '请输入合法的 ISBN', 'error'); return; }
-  
-  setStatus(el.addStatus, `正在查询…`, 'busy');
+  setStatus(el.addStatus, '正在查询…', 'busy');
   try {
     const info = await lookupWithFallback(isbn);
     el.title.value = info.title; el.author.value = info.author || '';
-    
-    const saved = await saveBookWithDupCheck({
-      title: info.title, author: info.author, isbn: isbn, registered_at: el.date.value || todayISO()
-    });
-    
+    const saved = await saveBookWithDupCheck({ title: info.title, author: info.author, isbn: isbn, registered_at: el.date.value || todayISO() });
     if (saved) {
       setStatus(el.addStatus, `✔ 保存成功：《${saved.title}》`, 'success');
       el.isbn.value = ''; el.title.value = ''; el.author.value = '';
       el.isbn.dispatchEvent(new Event('input'));
       searchBooks();
-    } else {
-      setStatus(el.addStatus, '已取消保存', 'info');
-    }
-  } catch (err) {
-    setStatus(el.addStatus, `查询失败：${escapeHtml(err.message)}<br>可尝试手动填写书名并点击“手动保存”。`, 'error');
-  }
+    } else setStatus(el.addStatus, '已取消保存', 'info');
+  } catch (err) { setStatus(el.addStatus, `查询失败：${escapeHtml(err.message)}<br>可尝试手动填写书名并点击“手动保存”。`, 'error'); }
 }
 
 async function handleManualSave() {
   const isbn = normalizeISBN(el.isbn.value), title = el.title.value.trim();
   if (!isbn || !isValidISBN(isbn)) { setStatus(el.addStatus, '请输入合法的 ISBN', 'error'); return; }
   if (!title) { setStatus(el.addStatus, '请填写书名', 'error'); return; }
-  
   try {
-    const saved = await saveBookWithDupCheck({
-      title: title, author: el.author.value.trim(), isbn: isbn, registered_at: el.date.value || todayISO()
-    });
-    if (saved) {
-      setStatus(el.addStatus, `✔ 保存成功`, 'success');
-      resetForm(); searchBooks();
-    } else { setStatus(el.addStatus, '已取消保存', 'info'); }
+    const saved = await saveBookWithDupCheck({ title: title, author: el.author.value.trim(), isbn: isbn, registered_at: el.date.value || todayISO() });
+    if (saved) { setStatus(el.addStatus, '✔ 保存成功', 'success'); resetForm(); searchBooks(); }
+    else setStatus(el.addStatus, '已取消保存', 'info');
   } catch (err) { setStatus(el.addStatus, '保存失败：' + escapeHtml(err.message), 'error'); }
 }
 
 async function handleToggleBox() {
   const isbn = normalizeISBN(el.boxIsbn.value);
   if (!isbn || !isValidISBN(isbn)) { setStatus(el.boxStatus, '请输入合法的 ISBN', 'error'); return; }
-
   setStatus(el.boxStatus, '正在查询…', 'busy');
   try {
     const records = await findByISBN(isbn);
-    if (records.length === 0) {
-      setStatus(el.boxStatus, '未找到该 ISBN 的图书，请先添加。', 'error');
-      return;
-    }
-
-    const record = records[0];
-    const isCurrentlyBoxed = record.is_boxed === true;
-
-    if (isCurrentlyBoxed) {
+    if (records.length === 0) { setStatus(el.boxStatus, '未找到该 ISBN 的图书，请先添加。', 'error'); return; }
+    const currently = records[0].is_boxed === true;
+    if (currently) {
       const ok = await showConfirm('取消装箱', '该图书已装箱，是否取消装箱状态？', '取消装箱');
-      if (ok) {
-        for (const r of records) await updateBoxStatus(r.id, false);
-        setStatus(el.boxStatus, '✔ 已取消装箱', 'success');
-        el.boxIsbn.value = '';
-        searchBooks();
-      } else {
-        setStatus(el.boxStatus, '操作已取消', 'info');
-      }
+      if (ok) { for (const r of records) await updateBoxStatus(r.id, false); setStatus(el.boxStatus, '✔ 已取消装箱', 'success'); el.boxIsbn.value = ''; searchBooks(); }
+      else setStatus(el.boxStatus, '操作已取消', 'info');
     } else {
       for (const r of records) await updateBoxStatus(r.id, true);
-      setStatus(el.boxStatus, '✔ 已成功装箱', 'success');
-      el.boxIsbn.value = '';
-      searchBooks();
+      setStatus(el.boxStatus, '✔ 已成功装箱', 'success'); el.boxIsbn.value = ''; searchBooks();
     }
-  } catch (err) {
-    setStatus(el.boxStatus, '操作失败：' + escapeHtml(err.message), 'error');
-  }
+  } catch (err) { setStatus(el.boxStatus, '操作失败：' + escapeHtml(err.message), 'error'); }
 }
 
 function renderRows(rows) {
   currentBooksData = rows;
   el.count.textContent = rows.length ? `共 ${rows.length} 条` : '';
   if (!rows.length) { el.rows.innerHTML = `<tr><td colspan="7" class="empty">没有找到匹配的图书</td></tr>`; return; }
-  
-  el.rows.innerHTML = rows.map(b => `
-    <tr>
+  el.rows.innerHTML = rows.map(b => `<tr>
       <td class="mono">${escapeHtml(b.id)}</td>
       <td>${escapeHtml(b.title || '')}</td>
       <td>${escapeHtml(b.author || '')}</td>
@@ -842,20 +635,17 @@ function renderRows(rows) {
         <button class="btn-sm edit" onclick="editBook(${b.id})">编辑</button>
         <button class="btn-sm del" onclick="deleteBook(${b.id})">删除</button>
       </td>
-    </tr>
-  `).join('');
+    </tr>`).join('');
 }
 
 async function searchBooks(keywordOverride) {
   const rawInput = (keywordOverride !== undefined ? String(keywordOverride) : el.q.value);
   const rawKeyword = rawInput.trim().replace(/[,()*%]/g, ' ').trim();
   let url = `${SB_URL}/rest/v1/${TABLE}?select=id,title,author,isbn,registered_at,is_boxed&order=id.desc&limit=300`;
-  
   if (rawKeyword) {
     const isNumeric = /^\d+X?$/i.test(rawKeyword);
-    if (isNumeric) {
-      url += `&isbn=eq.${rawKeyword}`;
-    } else {
+    if (isNumeric) url += `&isbn=eq.${rawKeyword}`;
+    else {
       let keywords = [rawKeyword];
       if (window.OpenCC) {
         try {
@@ -863,25 +653,21 @@ async function searchBooks(keywordOverride) {
           const toSimp = OpenCC.Converter({ from: 'tw', to: 'cn' });
           if (toTrad(rawKeyword) !== rawKeyword) keywords.push(toTrad(rawKeyword));
           if (toSimp(rawKeyword) !== rawKeyword) keywords.push(toSimp(rawKeyword));
-        } catch(e) {}
+        } catch (e) {}
       }
       keywords = [...new Set(keywords)];
       const orConditions = [];
       keywords.forEach(kw => {
-        const p = `*${encodeURIComponent(kw)}*`; 
+        const p = `*${encodeURIComponent(kw)}*`;
         orConditions.push(`title.ilike.${p}`, `author.ilike.${p}`);
       });
       url += `&or=(${orConditions.join(',')})`;
     }
   }
-
   setStatus(el.qStatus, '查询中…', 'busy');
   try {
     const r = await fetch(url, { headers: sbHeaders() });
-    if (!r.ok) {
-       const errTxt = await r.text();
-       throw new Error(`状态 ${r.status}: ${errTxt}`);
-    }
+    if (!r.ok) throw new Error(`状态 ${r.status}: ${await r.text()}`);
     renderRows(await r.json());
     setStatus(el.qStatus, '', '');
   } catch (err) {
@@ -889,7 +675,7 @@ async function searchBooks(keywordOverride) {
     setStatus(el.qStatus, '查询失败：' + escapeHtml(err.message), 'error');
   }
 }
-// ================= 手机摄像头适配扫码 =================
+
 const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 const isWeChat = /micromessenger/i.test(navigator.userAgent);
 
@@ -898,87 +684,35 @@ let scanMode = 'add';
 let lastScannedIsbn = '';
 let lastScanTime = 0;
 let wakeLock = null;
-
 const scanFeedbackEl = $('scanFeedback');
-
-function showScanFeedback(msg, type) {
-  scanFeedbackEl.className = type;
-  scanFeedbackEl.textContent = msg;
-}
+function showScanFeedback(msg, type) { scanFeedbackEl.className = type; scanFeedbackEl.textContent = msg; }
 
 async function requestWakeLock() {
-  try {
-    if ('wakeLock' in navigator) {
-      wakeLock = await navigator.wakeLock.request('screen');
-    }
-  } catch (e) {}
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
-
-async function releaseWakeLock() {
-  try {
-    if (wakeLock) {
-      await wakeLock.release();
-      wakeLock = null;
-    }
-  } catch (e) {}
-}
+async function releaseWakeLock() { try { if (wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) {} }
 
 function startCameraScan(mode) {
   scanMode = mode;
-  $('scanTitle').textContent = mode === 'add' ? '连续扫描添加' : (mode === 'box' ? '扫描装箱' : '连续扫码查询队列');
-  
-  // 手机端环境提示
+  $('scanTitle').textContent = mode === 'add' ? '连续扫描添加' : (mode === 'box' ? '扫描装箱' : '连续扫码查询');
   const hintEl = $('mobileHint');
-  if (isWeChat) {
-    hintEl.style.display = 'block';
-    hintEl.textContent = '⚠ 微信内置浏览器可能限制摄像头，如无法启动请点右上角选择系统浏览器打开';
-  } else if (isMobile) {
-    hintEl.style.display = 'block';
-    hintEl.textContent = '📱 请允许浏览器使用后置摄像头，将条码放入框内';
-  } else {
-    hintEl.style.display = 'none';
-  }
-
+  if (isWeChat) { hintEl.style.display = 'block'; hintEl.textContent = '⚠ 微信内置浏览器可能限制摄像头，若无法启动请用系统浏览器打开'; }
+  else if (isMobile) { hintEl.style.display = 'block'; hintEl.textContent = '📱 请允许浏览器使用后置摄像头，将条码放入框内'; }
+  else hintEl.style.display = 'none';
   $('scanModal').classList.add('show');
   scanFeedbackEl.className = '';
   requestWakeLock();
-  
-  if (!html5QrcodeScanner) {
-    html5QrcodeScanner = new Html5Qrcode("reader");
-  }
-  
-  // 动态计算扫码框大小（适配手机竖屏）
+  if (!html5QrcodeScanner) html5QrcodeScanner = new Html5Qrcode("reader");
   const screenW = Math.min(window.innerWidth, 500);
   const qrWidth = Math.max(200, Math.floor(screenW * 0.72));
   const qrHeight = Math.max(100, Math.floor(qrWidth * 0.48));
-  
-  const config = {
-    fps: isMobile ? 15 : 10,
-    qrbox: { width: qrWidth, height: qrHeight },
-    formatsToSupport: [
-      Html5QrcodeSupportedFormats.EAN_13,
-      Html5QrcodeSupportedFormats.EAN_8
-    ],
-    disableFlip: false
-  };
-
-  const cameraConfig = isMobile
-    ? { facingMode: { ideal: "environment" } }
-    : { facingMode: "environment" };
-
-  html5QrcodeScanner.start(
-    cameraConfig,
-    config,
-    onScanSuccess,
-    () => {}
-  ).then(() => {
-    // 启动成功后尝试开启连续自动对焦（对手机扫码尤其重要）
+  const config = { fps: isMobile ? 15 : 10, qrbox: { width: qrWidth, height: qrHeight }, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8], disableFlip: false };
+  const cameraConfig = isMobile ? { facingMode: { ideal: "environment" } } : { facingMode: "environment" };
+  html5QrcodeScanner.start(cameraConfig, config, onScanSuccess, () => {}).then(() => {
     try {
       const caps = html5QrcodeScanner.getRunningTrackCapabilities?.();
       if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
-        html5QrcodeScanner.applyVideoConstraints({
-          advanced: [{ focusMode: 'continuous' }]
-        }).catch(() => {});
+        html5QrcodeScanner.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
       }
     } catch (e) {}
   }).catch(err => {
@@ -990,41 +724,31 @@ function startCameraScan(mode) {
 function onScanSuccess(decodedText) {
   const now = Date.now();
   const isbn = decodedText.replace(/[^0-9Xx]/g, '').toUpperCase();
-
-  // 防抖：同一 ISBN 在 2.5 秒内重复扫到直接忽略（替代不稳定的 pause/resume）
   if (isbn === lastScannedIsbn && now - lastScanTime < 2500) return;
   lastScannedIsbn = isbn;
   lastScanTime = now;
-
-  if (!isValidISBN(isbn)) {
-    showScanFeedback(`❌ 格式不合法: ${isbn}`, 'error');
-    return;
-  }
+  if (!isValidISBN(isbn)) { showScanFeedback(`❌ 格式不合法: ${isbn}`, 'error'); return; }
 
   if (scanMode === 'add') {
+    // 先清空输入框，再把 ISBN 加入后台队列
+    el.isbn.value = '';
+    el.isbn.dispatchEvent(new Event('input'));
     addQueue.push({ isbn, date: todayISO() });
     updateQueueBar();
     showScanFeedback(`✔ 已加入添加队列: ${isbn}`, 'success');
     processAddQueue();
-    // 清空添加框，便于连续扫描
-    el.isbn.value = '';
-    el.isbn.dispatchEvent(new Event('input'));
-  }
-  else if (scanMode === 'search') {
-    // 清空查询框，加入查询队列，不关闭扫码界面
+  } else if (scanMode === 'search') {
+    // 清空查询输入框，加入后台搜索队列；搜索函数不会回填该输入框
     el.q.value = '';
     searchQueue.push({ isbn });
     updateQueueBar();
     processSearchQueue();
     showScanFeedback(`✔ 已加入查询队列: ${isbn}`, 'success');
-  }
-  else if (scanMode === 'box') {
-    // 装箱模式：为避免重复触发，使用锁标记
+  } else if (scanMode === 'box') {
+    el.boxIsbn.value = '';
     if (window.__boxLock) return;
     window.__boxLock = true;
-    handleBoxScanned(isbn).finally(() => {
-      window.__boxLock = false;
-    });
+    handleBoxScanned(isbn).finally(() => { window.__boxLock = false; });
   }
 }
 
@@ -1032,27 +756,20 @@ async function handleBoxScanned(isbn) {
   showScanFeedback(`⏳ 处理装箱 [${isbn}]…`, 'busy');
   try {
     const records = await findByISBN(isbn);
-    if (records.length === 0) {
-      showScanFeedback('❌ 未找到该图书，请先添加', 'error');
-    } else {
+    if (records.length === 0) showScanFeedback('❌ 未找到该图书，请先添加', 'error');
+    else {
       const isCurrentlyBoxed = records[0].is_boxed === true;
       if (isCurrentlyBoxed) {
         const ok = await showConfirm('取消装箱', '该图书已装箱，是否取消装箱状态？', '取消装箱');
-        if (ok) {
-          for (const r of records) await updateBoxStatus(r.id, false);
-          showScanFeedback('✔ 已取消装箱', 'success');
-        } else {
-          showScanFeedback('已取消操作', 'error');
-        }
+        if (ok) { for (const r of records) await updateBoxStatus(r.id, false); showScanFeedback('✔ 已取消装箱', 'success'); }
+        else showScanFeedback('已取消操作', 'error');
       } else {
         for (const r of records) await updateBoxStatus(r.id, true);
         showScanFeedback('✔ 已成功装箱', 'success');
       }
       searchBooks();
     }
-  } catch (err) {
-    showScanFeedback(`❌ 失败: ${err.message}`, 'error');
-  }
+  } catch (err) { showScanFeedback(`❌ 失败: ${err.message}`, 'error'); }
 }
 
 async function closeCameraScan() {
@@ -1060,38 +777,30 @@ async function closeCameraScan() {
   scanFeedbackEl.className = '';
   releaseWakeLock();
   if (html5QrcodeScanner) {
-    try { await html5QrcodeScanner.stop(); } catch(e) {}
-    try { html5QrcodeScanner.clear(); } catch(e) {}
+    try { await html5QrcodeScanner.stop(); } catch (e) {}
+    try { html5QrcodeScanner.clear(); } catch (e) {}
+    html5QrcodeScanner = null;
   }
+  lastScannedIsbn = '';
+  lastScanTime = 0;
 }
 
 el.btnQuery.addEventListener('click', handleQueryAndSave);
 el.btnManual.addEventListener('click', handleManualSave);
-el.btnSearch.addEventListener('click', searchBooks);
-
+el.btnSearch.addEventListener('click', () => searchBooks());
 $('btnScanAdd').addEventListener('click', () => startCameraScan('add'));
 $('btnScanSearch').addEventListener('click', () => startCameraScan('search'));
 $('btnScanBox').addEventListener('click', () => startCameraScan('box'));
 $('btnCloseScan').addEventListener('click', closeCameraScan);
 
-el.isbn.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); handleQueryAndSave(); }
-});
-el.boxIsbn.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); handleToggleBox(); }
-});
-el.q.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); searchBooks(); }
-});
+el.isbn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleQueryAndSave(); } });
+el.boxIsbn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleToggleBox(); } });
+el.q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchBooks(); } });
 
 window.deleteBook = deleteBook;
 window.editBook = editBook;
 
-(function init() {
-  el.date.value = todayISO();
-  updateQueueBar();
-  searchBooks();
-})();
+(function init() { el.date.value = todayISO(); updateQueueBar(); searchBooks(); })();
 </script>
 </body>
 </html>
